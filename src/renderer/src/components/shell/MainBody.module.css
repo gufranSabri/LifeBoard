@@ -1,0 +1,34 @@
+.mainBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
+.canvasArea {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+
+.canvasSlot {
+  position: absolute;
+  inset: 0;
+}
+
+.emptyState {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--lb-text-disabled);
+  background: var(--lb-bg-canvas);
+}
+
+.emptyState p {
+  font-size: 13px;
+  margin: 0;
+}

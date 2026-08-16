@@ -1,0 +1,26 @@
+appId: com.lifeboard.app
+productName: LifeBoard
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/main/**/*
+  - out/preload/**/*
+  - out/renderer/**/*
+  - '!out/mcp-server/**'
+extraResources:
+  - from: out/mcp-server
+    to: mcp-server
+    filter:
+      - '**/*'
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+  icon: resources/icon.icns
+  category: public.app-category.productivity
+  hardenedRuntime: false
+  identity: null
+dmg:
+  sign: false

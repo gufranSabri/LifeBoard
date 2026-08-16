@@ -1,0 +1,39 @@
+@import './theme.css';
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--lb-font-family);
+  font-size: calc(13px * var(--lb-font-scale));
+  background: var(--lb-bg-canvas);
+  color: var(--lb-text-primary);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--lb-border-strong);
+  border-radius: var(--lb-radius-sm);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

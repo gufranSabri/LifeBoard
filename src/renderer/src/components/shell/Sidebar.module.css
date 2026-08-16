@@ -1,0 +1,198 @@
+.sidebar {
+  width: 220px;
+  min-width: 220px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--lb-bg-panel);
+  border-right: 1px solid var(--lb-border-subtle);
+}
+
+.collapsedRail {
+  width: 36px;
+  min-width: 36px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 8px;
+  background: var(--lb-bg-panel);
+  border-right: 1px solid var(--lb-border-subtle);
+}
+
+.railButton {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-secondary);
+}
+
+.railButton:hover {
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-primary);
+}
+
+.sidebarHeader {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+
+.sidebarTitle {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--lb-text-secondary);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 8px;
+  gap: 1px;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-primary);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.navItem:hover {
+  background: var(--lb-bg-hover);
+}
+
+.navItemActive {
+  background: var(--lb-accent-muted);
+  color: var(--lb-accent);
+}
+
+.sectionGroup {
+  margin-top: 12px;
+  padding: 0 8px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.sectionGroupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+}
+
+.sectionGroupLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--lb-text-secondary);
+}
+
+.addButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--lb-text-secondary);
+}
+
+.addButton:hover {
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-primary);
+}
+
+.sectionList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sectionRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--lb-radius-sm);
+}
+
+.sectionRow:hover {
+  background: var(--lb-bg-hover);
+}
+
+.sectionRow .navItem {
+  flex: 1;
+}
+
+.sectionRow:hover .navItem:not(.navItemActive) {
+  background: transparent;
+}
+
+.sectionActions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+}
+
+.sectionRow:hover .sectionActions {
+  display: flex;
+}
+
+.smallIconButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--lb-text-secondary);
+}
+
+.smallIconButton:hover {
+  background: var(--lb-bg-active-tab);
+  color: var(--lb-text-primary);
+}
+
+.renameInput {
+  flex: 1;
+  height: 24px;
+  margin: 2px 4px;
+  padding: 0 6px;
+  background: var(--lb-bg-input);
+  border: 1px solid var(--lb-accent);
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-primary);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.emptySections {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--lb-text-disabled);
+}
