@@ -1,9 +1,15 @@
-import { useState } from 'react'
-import { ChevronsLeft, ChevronsRight, Home, Layers, Plus, Trash2, Pencil } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, Home, LayoutGrid } from 'lucide-react'
 import { useUiStore } from '@renderer/state/uiStore'
 import { useBoardStore } from '@renderer/state/boardStore'
+import { CanvasElementList } from './CanvasElementList'
 import styles from './Sidebar.module.css'
 
+// Home navigation, plus a "Canvas" section listing every element on the
+// CURRENTLY ACTIVE tab's canvas (updates as tabs switch) — replaces the old
+// "Sections" list. Sections themselves are created only via the canvas's
+// Section tool and navigated to by clicking their canvas pill or a
+// "section" entry in this same Canvas list; there is no section list here
+// anymore.
 export function Sidebar(): JSX.Element {
   const sidebarOpen = useUiStore((s) => s.sidebarOpen)
   const toggleSidebar = useUiStore((s) => s.toggleSidebar)
@@ -11,34 +17,7 @@ export function Sidebar(): JSX.Element {
   const activeTabId = useUiStore((s) => s.activeTabId)
 
   const sections = useBoardStore((s) => s.sections)
-  const createSection = useBoardStore((s) => s.createSection)
-  const renameSection = useBoardStore((s) => s.renameSection)
-  const deleteSection = useBoardStore((s) => s.deleteSection)
-
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [editingName, setEditingName] = useState('')
-
   const home = sections.find((s) => s.isHome)
-  const otherSections = sections.filter((s) => !s.isHome).sort((a, b) => a.order - b.order)
-
-  async function handleCreateSection(): Promise<void> {
-    const section = await createSection('New Section')
-    openTab(section.id)
-    setEditingId(section.id)
-    setEditingName(section.name)
-  }
-
-  function startEditing(id: string, currentName: string): void {
-    setEditingId(id)
-    setEditingName(currentName)
-  }
-
-  async function commitEditing(): Promise<void> {
-    if (editingId && editingName.trim()) {
-      await renameSection(editingId, editingName.trim())
-    }
-    setEditingId(null)
-  }
 
   if (!sidebarOpen) {
     return (
@@ -84,66 +63,15 @@ export function Sidebar(): JSX.Element {
       <div className={styles.sectionGroup}>
         <div className={styles.sectionGroupHeader}>
           <div className={styles.sectionGroupLabel}>
-            <Layers size={13} />
-            <span>Sections</span>
+            <LayoutGrid size={13} />
+            <span>Canvas</span>
           </div>
-          <button
-            className={styles.addButton}
-            onClick={handleCreateSection}
-            aria-label="New section"
-            title="New section"
-          >
-            <Plus size={13} />
-          </button>
         </div>
-        <div className={styles.sectionList}>
-          {otherSections.length === 0 ? (
-            <div className={styles.emptySections}>No sections yet</div>
-          ) : (
-            otherSections.map((section) => (
-              <div key={section.id} className={styles.sectionRow}>
-                {editingId === section.id ? (
-                  <input
-                    className={styles.renameInput}
-                    autoFocus
-                    value={editingName}
-                    onChange={(e) => setEditingName(e.target.value)}
-                    onBlur={commitEditing}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') commitEditing()
-                      if (e.key === 'Escape') setEditingId(null)
-                    }}
-                  />
-                ) : (
-                  <button
-                    className={`${styles.navItem} ${activeTabId === section.id ? styles.navItemActive : ''}`}
-                    onClick={() => openTab(section.id)}
-                  >
-                    <span>{section.name}</span>
-                  </button>
-                )}
-                <div className={styles.sectionActions}>
-                  <button
-                    className={styles.smallIconButton}
-                    onClick={() => startEditing(section.id, section.name)}
-                    aria-label="Rename section"
-                    title="Rename"
-                  >
-                    <Pencil size={11} />
-                  </button>
-                  <button
-                    className={styles.smallIconButton}
-                    onClick={() => deleteSection(section.id)}
-                    aria-label="Delete section"
-                    title="Delete"
-                  >
-                    <Trash2 size={11} />
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        {activeTabId ? (
+          <CanvasElementList sectionId={activeTabId} />
+        ) : (
+          <div className={styles.emptySections}>Open a tab to see its elements</div>
+        )}
       </div>
     </aside>
   )

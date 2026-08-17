@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import { boardStore } from '../data/store'
+import { aggregateDeadlines } from '../data/deadlineAggregator'
 
 // Tracks the webContents id currently inside an IPC-invoked mutation, so the
 // data:changed broadcast can skip echoing the change back to its own
@@ -34,6 +35,27 @@ export function registerIpcHandlers(): void {
   handle('lifeboard:sections:delete', (_e, id: string) => boardStore.deleteSection(id))
   handle('lifeboard:sections:list', () => boardStore.listSections())
 
+  handle('lifeboard:items:create', (_e, input) => boardStore.createItem(input))
+  handle('lifeboard:items:update', (_e, id: string, patch: Record<string, unknown>) =>
+    boardStore.updateItem(id, patch)
+  )
+  handle('lifeboard:items:move', (_e, id: string, x: number, y: number) => boardStore.moveItem(id, x, y))
+  handle('lifeboard:items:resize', (_e, id: string, x: number, y: number, w: number, h: number) =>
+    boardStore.resizeItem(id, x, y, w, h)
+  )
+  handle('lifeboard:items:delete', (_e, id: string) => boardStore.deleteItem(id))
+
+  handle('lifeboard:connectors:create', (_e, input) => boardStore.createConnector(input))
+  handle('lifeboard:connectors:delete', (_e, id: string) => boardStore.deleteConnector(id))
+
+  handle(
+    'lifeboard:items:replaceSectionItems',
+    (_e, sectionId: string, items: unknown[], connectors: unknown[]) =>
+      boardStore.replaceSectionItems(sectionId, items as any, connectors as any)
+  )
+
   handle('lifeboard:settings:get', () => boardStore.getSettings())
   handle('lifeboard:settings:update', (_e, patch) => boardStore.updateSettings(patch))
+
+  handle('lifeboard:deadlines:aggregate', () => aggregateDeadlines())
 }

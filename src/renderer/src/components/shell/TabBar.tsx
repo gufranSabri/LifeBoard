@@ -1,5 +1,5 @@
-import { X } from 'lucide-react'
-import { useUiStore } from '@renderer/state/uiStore'
+import { X, Calendar } from 'lucide-react'
+import { useUiStore, CALENDAR_TAB_ID } from '@renderer/state/uiStore'
 import { useBoardStore } from '@renderer/state/boardStore'
 import styles from './TabBar.module.css'
 
@@ -18,14 +18,17 @@ export function TabBar(): JSX.Element {
     <div className={styles.tabBar}>
       {openTabs.map((tabId) => {
         const isActive = tabId === activeTabId
+        const isCalendar = tabId === CALENDAR_TAB_ID
         const section = sections.find((s) => s.id === tabId)
+        const label = isCalendar ? 'Calendar' : (section?.name ?? tabId)
         return (
           <div
             key={tabId}
             className={`${styles.tab} ${isActive ? styles.tabActive : ''}`}
             onClick={() => setActiveTab(tabId)}
           >
-            <span className={styles.tabLabel}>{section?.name ?? tabId}</span>
+            {isCalendar && <Calendar size={12} className={styles.tabIcon} />}
+            <span className={styles.tabLabel}>{label}</span>
             <button
               className={styles.closeButton}
               onClick={(e) => {
@@ -34,7 +37,7 @@ export function TabBar(): JSX.Element {
               }}
               aria-label="Close tab"
             >
-              <X size={12} />
+              <X size={14} />
             </button>
           </div>
         )

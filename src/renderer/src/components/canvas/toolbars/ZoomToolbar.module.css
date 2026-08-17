@@ -1,0 +1,45 @@
+.toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--lb-bg-elevated);
+  border: 1px solid var(--lb-border-subtle);
+  border-radius: var(--lb-radius-md);
+  box-shadow: var(--lb-shadow-panel);
+}
+
+.iconButton {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-secondary);
+}
+
+.iconButton:hover {
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-primary);
+}
+
+.readout {
+  min-width: 48px;
+  height: 28px;
+  padding: 0 6px;
+  background: transparent;
+  border: none;
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.readout:hover {
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-primary);
+}

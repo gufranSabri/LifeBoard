@@ -1,10 +1,12 @@
 import { Bell, Calendar, LayoutGrid, Sparkles, SettingsIcon } from 'lucide-react'
-import { useUiStore } from '@renderer/state/uiStore'
+import { useUiStore, CALENDAR_TAB_ID } from '@renderer/state/uiStore'
 import styles from './Header.module.css'
 
 export function Header(): JSX.Element {
   const activePanel = useUiStore((s) => s.activePanel)
   const togglePanel = useUiStore((s) => s.togglePanel)
+  const activeTabId = useUiStore((s) => s.activeTabId)
+  const openTab = useUiStore((s) => s.openTab)
 
   return (
     <header className={styles.header}>
@@ -18,8 +20,8 @@ export function Header(): JSX.Element {
       <div className={styles.right}>
         <HeaderButton
           label="Calendar"
-          active={activePanel === 'calendar'}
-          onClick={() => togglePanel('calendar')}
+          active={activeTabId === CALENDAR_TAB_ID}
+          onClick={() => openTab(CALENDAR_TAB_ID)}
         >
           <Calendar size={17} />
         </HeaderButton>

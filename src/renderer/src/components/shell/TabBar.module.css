@@ -44,6 +44,10 @@
   margin-bottom: -1px;
 }
 
+.tabIcon {
+  flex-shrink: 0;
+}
+
 .tabLabel {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -53,11 +57,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
   background: transparent;
   border: none;
-  border-radius: 3px;
+  border-radius: 4px;
   color: inherit;
   opacity: 0.7;
 }

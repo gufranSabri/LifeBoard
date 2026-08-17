@@ -1,0 +1,444 @@
+/* Height is intentionally NOT set here — the scaled content defines it, so
+   the interactive box always matches the card exactly. */
+.overlay {
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* A `scale()` transform doesn't contribute to layout, so this is taken out of
+   flow; the wrapper's height is set inline from the measured content height
+   instead.
+
+   Stays click-through: the card body is painted here but SELECTION and
+   DRAGGING belong to the Konva rect underneath. Only the individual controls
+   below opt back in, so clicking the card's padding, a row's empty space, or
+   any gap between controls selects/drags the item as a whole. */
+.scaler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* Top padding is smaller than the sides because the drag bar sits flush
+   against the card's top edge and supplies its own spacing below. */
+.body {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 8px 10px;
+  background: var(--lb-bg-elevated);
+  border: 1px solid var(--lb-border-subtle);
+  border-radius: var(--lb-radius-md);
+  box-shadow: var(--lb-shadow-node);
+  overflow: hidden;
+}
+
+/* The card's move handle. Deliberately prominent and full-bleed: the card's
+   interior is dense with its own controls, so this needs to read instantly
+   as "grab here to move the whole thing". */
+.cardDragBar {
+  height: 12px;
+  /* Cancels .body's horizontal padding so the bar spans the full card
+     width and meets its rounded top corners. */
+  margin: 0 -8px 8px;
+  background: linear-gradient(180deg, #f4574f 0%, #d93b33 100%);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  /* Grip texture so it reads as a handle rather than a status stripe. */
+  background-image: linear-gradient(180deg, #f4574f 0%, #d93b33 100%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 3px,
+      rgba(255, 255, 255, 0.32) 3px 5px
+    );
+  background-size: 100% 100%, 26px 100%;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+}
+
+.cardDragBar:hover {
+  background-image: linear-gradient(180deg, #ff6b62 0%, #e8443b 100%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 3px,
+      rgba(255, 255, 255, 0.45) 3px 5px
+    );
+}
+
+.cardDragBarActive {
+  cursor: grabbing;
+  background-image: linear-gradient(180deg, #ff6b62 0%, #e8443b 100%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 3px,
+      rgba(255, 255, 255, 0.5) 3px 5px
+    );
+}
+
+/* The controls opt back into receiving clicks. Everything not listed here
+   (card padding, row whitespace, the deadline row's empty area) stays
+   click-through so the Konva rect beneath handles select + drag. */
+.dragHandle,
+.collapseButton,
+.checkbox,
+.textInput,
+.rowIconButton,
+.deadlinePill,
+.deadlinePillRemove,
+.addDeadlineButton,
+.dateInput,
+.repeatButton,
+.repeatMenu,
+.repeatMenuItem,
+.addRootButton {
+  pointer-events: auto;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.rowSlot {
+  position: relative;
+}
+
+/* Line showing where a dragged row will land. Its left margin is set inline
+   from the resolved drop depth, so the indent previews the resulting
+   nesting level before release. */
+.dropIndicator {
+  height: 2px;
+  margin-right: 4px;
+  border-radius: 1px;
+  background: var(--lb-accent);
+  pointer-events: none;
+}
+
+.rowGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.rowGroupDragging {
+  opacity: 0.4;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  /* Tight by default; the few places that need breathing room set their own
+     margin. A uniform gap here used to push the checkbox well clear of the
+     grip + chevron cluster, which read as a gap rather than a group. */
+  gap: 1px;
+  min-height: 30px;
+}
+
+/* Dimmed rather than hidden at rest so the rows stay visually quiet without
+   depending on a :hover that a click-through ancestor can't reliably deliver
+   (see .scaler — the row itself takes no pointer events, so `.row:hover`
+   only fires while the cursor is over a control, which is exactly when it's
+   too late to be useful as a reveal). */
+.dragHandle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  padding: 0;
+  color: var(--lb-text-secondary);
+  cursor: grab;
+  opacity: 0.5;
+  touch-action: none;
+}
+
+.dragHandle:hover {
+  opacity: 1;
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-secondary);
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+.collapseButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 22px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--lb-text-secondary);
+}
+
+.collapseButton:hover {
+  background: var(--lb-bg-hover);
+}
+
+.checkbox {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  /* Sits right next to the chevron; the text input supplies the spacing on
+     the other side via its own padding. */
+  margin: 0 0 0 2px;
+  accent-color: var(--lb-accent);
+}
+
+.textInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--lb-text-primary);
+  font-size: 12.5px;
+  padding: 3px 4px;
+  border-radius: 4px;
+}
+
+.textInput:focus {
+  background: var(--lb-bg-input);
+}
+
+.textDone {
+  text-decoration: line-through;
+  color: var(--lb-text-disabled);
+}
+
+/* Always laid out (never display:none) so rows keep a stable height, and
+   always dimly visible rather than hover-revealed — same reasoning as
+   .dragHandle above. */
+.rowIconButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--lb-text-secondary);
+  opacity: 0.35;
+}
+
+.rowIconButton:hover {
+  opacity: 1;
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-primary);
+}
+
+.deadlineRow {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+}
+
+.deadlinePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 6px;
+  /* Transparent 1px border in the base rule so the status variants below can
+     colorize it without changing the pill's height. */
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--lb-bg-input);
+  color: var(--lb-text-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Deadline urgency: overdue → red, due today → yellow, still ahead → green.
+   Tinted backgrounds with a matching border rather than solid fills, so a
+   list of pills stays readable against the card and doesn't shout. */
+/* Completed — deliberately colorless. Overrides past/today/future so a
+   finished task stops competing for attention with the ones still open. */
+.deadlineDone {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--lb-text-disabled);
+}
+
+.deadlinePast {
+  background: rgba(241, 76, 76, 0.16);
+  border: 1px solid rgba(241, 76, 76, 0.45);
+  color: #f47272;
+}
+
+.deadlineToday {
+  background: rgba(204, 167, 0, 0.18);
+  border: 1px solid rgba(204, 167, 0, 0.5);
+  color: #e0b830;
+}
+
+.deadlineFuture {
+  background: rgba(137, 209, 133, 0.14);
+  border: 1px solid rgba(137, 209, 133, 0.4);
+  color: #89d185;
+}
+
+.deadlinePillRemove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-left: 1px;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: inherit;
+  opacity: 0.7;
+}
+
+/* currentColor so the hover tint matches whichever status color the pill is
+   currently showing, instead of a fixed white wash over red/yellow/green. */
+.deadlinePillRemove:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+/* Anchor for the repeat dropdown, which is absolutely positioned below. */
+.repeatWrap {
+  position: relative;
+  display: inline-flex;
+  margin-left: 4px;
+}
+
+.repeatButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  color: var(--lb-text-disabled);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.repeatButton:hover {
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-secondary);
+}
+
+/* A set cadence reads as a filled pill, matching the deadline pill beside
+   it, so a repeating item is obvious without opening the menu. */
+.repeatButtonActive {
+  background: var(--lb-accent-muted);
+  color: var(--lb-accent);
+}
+
+.repeatButtonActive:hover {
+  background: var(--lb-accent-muted);
+  color: var(--lb-accent);
+}
+
+/* Fixed, not absolute: the card body clips its content (`overflow: hidden`,
+   to keep rows inside the rounded corners), which would cut off a menu
+   opened from the last row. Fixed positioning escapes that clip; the
+   coordinates are measured from the button at open time. */
+.repeatMenu {
+  position: fixed;
+  /* Above the app's other layered chrome (panels top out at 50) — this is a
+     transient popup and is always dismissed on the next outside click. */
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 108px;
+  padding: 3px;
+  background: var(--lb-bg-elevated);
+  border: 1px solid var(--lb-border-subtle);
+  border-radius: var(--lb-radius-md);
+  box-shadow: var(--lb-shadow-panel);
+}
+
+.repeatMenuItem {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-primary);
+  font-size: 11.5px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.repeatMenuItem:hover {
+  background: var(--lb-bg-hover);
+}
+
+.repeatMenuItemActive {
+  color: var(--lb-accent);
+}
+
+.repeatMenuItemClear {
+  margin-top: 3px;
+  border-top: 1px solid var(--lb-border-subtle);
+  border-radius: 0 0 var(--lb-radius-sm) var(--lb-radius-sm);
+  color: var(--lb-text-secondary);
+}
+
+.addDeadlineButton {
+  height: 20px;
+  padding: 0 6px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--lb-text-disabled);
+  font-size: 10px;
+}
+
+.addDeadlineButton:hover {
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-secondary);
+}
+
+.dateInput {
+  height: 18px;
+  padding: 0 4px;
+  background: var(--lb-bg-input);
+  border: 1px solid var(--lb-border-strong);
+  border-radius: 4px;
+  color: var(--lb-text-primary);
+  font-size: 10px;
+}
+
+.addRootButton {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 30px;
+  margin-top: 4px;
+  padding: 0 6px;
+  background: transparent;
+  border: 1px dashed var(--lb-border-strong);
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-secondary);
+  font-size: 11px;
+}
+
+.addRootButton:hover {
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-primary);
+}

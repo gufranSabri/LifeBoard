@@ -12,6 +12,10 @@ export interface BaseObjectProps {
   h: number
   selected: boolean
   draggable?: boolean
+  /** When false, selection shows a plain highlight border only — no
+   * Transformer/resize handles. Use for item types with a fixed size
+   * (e.g. post-its). Defaults to true. */
+  resizable?: boolean
   minWidth?: number
   minHeight?: number
   cornerRadius?: number
@@ -19,8 +23,15 @@ export interface BaseObjectProps {
    * base primitive is just a resizable/draggable/connectable region;
    * concrete item types render their own visuals as children. */
   fill?: string
-  onSelect?: () => void
-  onDragEnd?: (x: number, y: number) => void
+  /** Receives whether a selection-modifier (shift) was held, so the caller
+   * can add to the selection instead of replacing it. */
+  onSelect?: (additive: boolean) => void
+  onDblClick?: () => void
+  /** Reports the drag delta alongside the final position, so callers holding
+   * a multi-item selection can move every other selected item by the same
+   * amount. */
+  onDragEnd?: (x: number, y: number, dx: number, dy: number) => void
+  onDragMove?: (dx: number, dy: number) => void
   onResize?: (x: number, y: number, w: number, h: number) => void
   children?: React.ReactNode
 }
@@ -51,18 +62,24 @@ export function BaseObject({
   h,
   selected,
   draggable = true,
+  resizable = true,
   minWidth = 40,
   minHeight = 40,
   cornerRadius = 6,
   fill = 'transparent',
   onSelect,
+  onDblClick,
   onDragEnd,
+  onDragMove,
   onResize,
   children
 }: BaseObjectProps): JSX.Element {
   const groupRef = useRef<Konva.Group>(null)
   const rectRef = useRef<Konva.Rect>(null)
   const transformerRef = useRef<Konva.Transformer>(null)
+  // Where this node sat when the current drag began — the origin every
+  // delta reported to the caller is measured from.
+  const dragOrigin = useRef<{ x: number; y: number } | null>(null)
 
   // Publish the live rect on every geometry change (props-driven, i.e.
   // post-commit) so attached lines have a value even before any drag/resize
@@ -82,11 +99,21 @@ export function BaseObject({
   // visibly lags one step behind the actual box after a resize, until
   // deselecting and reselecting forces Konva to re-measure.
   useEffect(() => {
-    if (!selected || !transformerRef.current || !groupRef.current) return
+    if (!selected || !resizable || !transformerRef.current || !groupRef.current) return
     transformerRef.current.nodes([groupRef.current])
     transformerRef.current.forceUpdate()
     transformerRef.current.getLayer()?.batchDraw()
-  }, [selected, x, y, w, h])
+  }, [selected, resizable, x, y, w, h])
+
+  function handleClick(e: KonvaEventObject<MouseEvent>): void {
+    // Shift (or Cmd/Ctrl) extends the selection rather than replacing it.
+    const evt = e.evt as MouseEvent | undefined
+    onSelect?.(Boolean(evt?.shiftKey || evt?.metaKey || evt?.ctrlKey))
+  }
+
+  function handleDragStart(): void {
+    dragOrigin.current = { x, y }
+  }
 
   function handleDragMove(): void {
     const node = groupRef.current
@@ -94,13 +121,17 @@ export function BaseObject({
     // Live update while dragging: publish so lines follow smoothly, but do
     // not touch the board store yet — that only happens on drag end.
     setObjectRect(id, { x: node.x(), y: node.y(), w, h })
+    const origin = dragOrigin.current
+    if (origin) onDragMove?.(node.x() - origin.x, node.y() - origin.y)
   }
 
   function handleDragEnd(e: KonvaEventObject<DragEvent>): void {
     const node = e.target as Konva.Group
     const nextX = node.x()
     const nextY = node.y()
-    onDragEnd?.(nextX, nextY)
+    const origin = dragOrigin.current ?? { x, y }
+    dragOrigin.current = null
+    onDragEnd?.(nextX, nextY, nextX - origin.x, nextY - origin.y)
     // The next render will re-seed the node position from props (x, y), so
     // no manual reset-to-origin is needed here (unlike a delta-based model)
     // — but we do keep the registry authoritative immediately rather than
@@ -125,6 +156,19 @@ export function BaseObject({
     const nextX = node.x()
     const nextY = node.y()
 
+    // Apply the new size to the actual Rect immediately, imperatively.
+    // Without this, the Rect's width/height stay bound to the OLD `w`/`h`
+    // props until the async onResize round-trip resolves and React
+    // re-renders — during that gap Konva has already reset scale to 1, so
+    // the shape visibly snaps back to its pre-resize size and only jumps to
+    // the new size once the promise resolves (or not at all if a second
+    // resize starts before the first commit round-trips, compounding off
+    // the stale base). Setting it here keeps the visual result immediate
+    // and correct regardless of IPC timing.
+    rectRef.current?.width(nextW)
+    rectRef.current?.height(nextH)
+    node.getLayer()?.batchDraw()
+
     onResize?.(nextX, nextY, nextW, nextH)
     setObjectRect(id, { x: nextX, y: nextY, w: nextW, h: nextH })
   }
@@ -136,8 +180,11 @@ export function BaseObject({
         x={x}
         y={y}
         draggable={draggable}
-        onClick={onSelect}
-        onTap={onSelect}
+        onClick={handleClick}
+        onTap={handleClick}
+        onDblClick={onDblClick}
+        onDblTap={onDblClick}
+        onDragStart={handleDragStart}
         onDragMove={handleDragMove}
         onDragEnd={handleDragEnd}
         onTransformEnd={handleTransformEnd}
@@ -153,7 +200,7 @@ export function BaseObject({
         />
         {children}
       </Group>
-      {selected && (
+      {selected && resizable && (
         <Transformer
           ref={transformerRef}
           rotateEnabled={false}
@@ -163,7 +210,19 @@ export function BaseObject({
           anchorSize={8}
           keepRatio={false}
           boundBoxFunc={(oldBox, newBox) => {
-            if (newBox.width < minWidth || newBox.height < minHeight) return oldBox
+            // newBox width/height are in STAGE (screen) pixels, already
+            // multiplied by the canvas's own pan/zoom scale — comparing them
+            // directly against minWidth/minHeight (canvas-space units) is an
+            // apples-to-oranges comparison once the user has zoomed the
+            // canvas away from 1:1, which caused resizes to be silently
+            // rejected/inconsistent at non-default zoom levels. Compare the
+            // ratio against the node's own current stage-space size instead,
+            // which is scale-invariant.
+            const stage = groupRef.current?.getStage()
+            const canvasScale = stage?.scaleX() || 1
+            const minStageWidth = minWidth * canvasScale
+            const minStageHeight = minHeight * canvasScale
+            if (newBox.width < minStageWidth || newBox.height < minStageHeight) return oldBox
             return newBox
           }}
         />

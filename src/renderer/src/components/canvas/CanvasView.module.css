@@ -3,3 +3,21 @@
   width: 100%;
   height: 100%;
 }
+
+/* Clipping layer for the HTML overlays that mirror Konva items. `overflow:
+   hidden` is what keeps a panned item from spilling over the sidebar; the
+   layer itself is click-through so empty canvas stays clickable. */
+.overlayLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.bottomRight {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  z-index: 10;
+}

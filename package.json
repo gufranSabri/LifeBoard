@@ -1,19 +1,22 @@
 {
   "name": "lifeboard",
   "version": "0.1.0",
-  "description": "LifeBoard — a canvas-based life & project board",
+  "description": "LifeBoard \u2014 a canvas-based life & project board",
   "main": "./out/main/index.js",
   "author": "Ahmed Hasanaath",
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "build:mcp": "tsc -p src/mcp-server/tsconfig.json",
+    "build:mcp": "tsc -p src/mcp-server/tsconfig.json || echo \"(skipping MCP server: no sources yet)\"",
+    "icons": "electron scripts/icon-builder",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "lint": "eslint . --ext .ts,.tsx",
-    "package:mac": "npm run build && npm run build:mcp && electron-builder --mac --arm64",
+    "package:mac": "npm run icons && npm run build && npm run build:mcp && electron-builder --mac --arm64",
+    "package:win": "npm run build && npm run build:mcp && electron-builder --win --x64",
+    "package:linux": "npm run build && npm run build:mcp && electron-builder --linux --x64",
     "postinstall": "electron-builder install-app-deps"
   },
   "dependencies": {

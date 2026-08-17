@@ -1,0 +1,43 @@
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  background: var(--lb-bg-elevated);
+  border: 1px solid var(--lb-border-subtle);
+  border-radius: var(--lb-radius-md);
+  box-shadow: var(--lb-shadow-panel);
+}
+
+.toolbarHorizontal {
+  flex-direction: row;
+}
+
+.toolButton {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-secondary);
+}
+
+.toolButton:hover:not(:disabled) {
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-primary);
+}
+
+.toolButton:disabled {
+  color: var(--lb-text-disabled);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.toolButtonActive {
+  background: var(--lb-accent-muted);
+  color: var(--lb-accent);
+}
+

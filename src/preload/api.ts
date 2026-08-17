@@ -20,13 +20,32 @@ export const lifeboardApi = {
     delete: (id: string) => invoke<void>('lifeboard:sections:delete', id),
     list: () => invoke<any[]>('lifeboard:sections:list')
   },
+  items: {
+    create: (input: Record<string, unknown>) => invoke<any>('lifeboard:items:create', input),
+    update: (id: string, patch: Record<string, unknown>) =>
+      invoke<any>('lifeboard:items:update', id, patch),
+    move: (id: string, x: number, y: number) => invoke<any>('lifeboard:items:move', id, x, y),
+    resize: (id: string, x: number, y: number, w: number, h: number) =>
+      invoke<any>('lifeboard:items:resize', id, x, y, w, h),
+    delete: (id: string) => invoke<void>('lifeboard:items:delete', id),
+    replaceSectionItems: (sectionId: string, items: unknown[], connectors: unknown[]) =>
+      invoke<void>('lifeboard:items:replaceSectionItems', sectionId, items, connectors)
+  },
+  connectors: {
+    create: (input: Record<string, unknown>) => invoke<any>('lifeboard:connectors:create', input),
+    delete: (id: string) => invoke<void>('lifeboard:connectors:delete', id)
+  },
   settings: {
     get: () => invoke<any>('lifeboard:settings:get'),
     update: (patch: Record<string, unknown>) => invoke<any>('lifeboard:settings:update', patch)
   },
+  deadlines: {
+    aggregate: () => invoke<any[]>('lifeboard:deadlines:aggregate')
+  },
   events: {
-    onDataChanged: (cb: (event: { scope: 'section'; id: string; sectionId: string }) => void) =>
-      on('lifeboard:data:changed', cb)
+    onDataChanged: (
+      cb: (event: { scope: 'section' | 'item' | 'connector'; id: string; sectionId: string }) => void
+    ) => on('lifeboard:data:changed', cb)
   }
 }
 

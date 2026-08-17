@@ -7,3 +7,4 @@ dist-electron
 *.log
 .env
 .env.local
+resources/.icon-build/

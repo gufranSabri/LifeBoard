@@ -1,19 +1,79 @@
 import { create } from 'zustand'
 
-export type PanelKind = 'calendar' | 'notifications' | 'chat' | 'settings' | null
+export type PanelKind = 'notifications' | 'chat' | 'settings' | null
+
+// A pseudo-tab id for the Calendar — lives in the same openTabs/TabBar
+// system as section tabs (open/close/switch identically) but isn't backed
+// by a Section record, so it's exempted from pruneTabs' section-existence
+// check and MainBody renders it specially (CalendarView, not CanvasView).
+export const CALENDAR_TAB_ID = '__calendar__'
+
+// What clicking the canvas currently does:
+//  - null: nothing armed, canvas clicks just deselect
+//  - { kind: 'item', itemType }: next canvas click creates that item type
+//  - { kind: 'connector', style }: connector draw mode — click a source
+//    item, then a target item, to create a connector of that style
+export type ArmedTool =
+  | { kind: 'item'; itemType: 'text' | 'postit' | 'todo' | 'section' }
+  | { kind: 'connector'; style: 'straight' | 'elbow' | 'curved' }
+  | null
 
 interface UiState {
   sidebarOpen: boolean
   openTabs: string[]
   activeTabId: string | null
   activePanel: PanelKind
+  armedTool: ArmedTool
+  // The primary/last-clicked item. Kept as its own field (rather than
+  // derived from selectedItemIds) because single-item UI — overlays,
+  // toolbars, edit mode — keys off "the one item in focus", which is not
+  // the same question as "what's in the selection".
+  selectedItemId: string | null
+  // Every selected item, including selectedItemId. A single click yields a
+  // one-element set; shift-click and marquee produce larger ones.
+  selectedItemIds: string[]
+  selectedConnectorId: string | null
+  // Live marquee rect in CANVAS space while a drag-select is in progress,
+  // or null when not marquee-selecting. CanvasView renders it and computes
+  // the intersection on release.
+  marquee: { x: number; y: number; w: number; h: number } | null
+  // First item clicked while a connector tool is armed, awaiting a second
+  // (target) click to complete the connection.
+  connectorSourceId: string | null
+  // The item currently in text-edit mode (double-clicked). Distinct from
+  // selectedItemId: an item can be selected (shows resize handles, blocks
+  // clicks from reaching its editor) without being in edit mode.
+  editingItemId: string | null
+  // Set by "jump to this element" (sidebar Canvas list clicks) — the active
+  // CanvasView watches this and pans/selects accordingly. `token` is bumped
+  // on every request so clicking the SAME item twice in a row still
+  // re-triggers the effect (a plain itemId wouldn't change).
+  focusRequest: { itemId: string; token: number } | null
 
   toggleSidebar: () => void
   openTab: (sectionId: string) => void
   closeTab: (sectionId: string) => void
   setActiveTab: (sectionId: string) => void
+  /** Drops any open tab whose section id isn't in the given still-valid set
+   * — call whenever the board's section list changes, so a deleted
+   * section's tab doesn't linger as a dead reference. */
+  pruneTabs: (validSectionIds: Set<string>) => void
   togglePanel: (panel: Exclude<PanelKind, null>) => void
   closePanel: () => void
+  setArmedTool: (tool: ArmedTool) => void
+  selectItem: (id: string | null) => void
+  /** Shift-click behavior: adds the item to the selection, or removes it if
+   * it was already selected. */
+  toggleItemInSelection: (id: string) => void
+  /** Replaces the whole selection at once (marquee release, select-all). */
+  setSelectedItems: (ids: string[]) => void
+  selectConnector: (id: string | null) => void
+  deselectAll: () => void
+  setMarquee: (rect: { x: number; y: number; w: number; h: number } | null) => void
+  setConnectorSource: (id: string | null) => void
+  startEditing: (id: string) => void
+  stopEditing: () => void
+  requestFocusItem: (itemId: string) => void
 }
 
 export const useUiStore = create<UiState>((set, get) => ({
@@ -21,6 +81,14 @@ export const useUiStore = create<UiState>((set, get) => ({
   openTabs: [],
   activeTabId: null,
   activePanel: null,
+  armedTool: null,
+  selectedItemId: null,
+  selectedItemIds: [],
+  selectedConnectorId: null,
+  marquee: null,
+  connectorSourceId: null,
+  editingItemId: null,
+  focusRequest: null,
 
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
 
@@ -42,8 +110,79 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   setActiveTab: (sectionId) => set({ activeTabId: sectionId }),
 
-  togglePanel: (panel) =>
-    set((s) => ({ activePanel: s.activePanel === panel ? null : panel })),
+  pruneTabs: (validSectionIds) => {
+    const { openTabs, activeTabId } = get()
+    const nextTabs = openTabs.filter((id) => id === CALENDAR_TAB_ID || validSectionIds.has(id))
+    if (nextTabs.length === openTabs.length) return // nothing to prune
+    const nextActive =
+      activeTabId && (activeTabId === CALENDAR_TAB_ID || validSectionIds.has(activeTabId))
+        ? activeTabId
+        : (nextTabs[nextTabs.length - 1] ?? null)
+    set({ openTabs: nextTabs, activeTabId: nextActive })
+  },
 
-  closePanel: () => set({ activePanel: null })
+  togglePanel: (panel) => set((s) => ({ activePanel: s.activePanel === panel ? null : panel })),
+
+  closePanel: () => set({ activePanel: null }),
+
+  setArmedTool: (tool) => set({ armedTool: tool, connectorSourceId: null }),
+
+  selectItem: (id) =>
+    set({
+      selectedItemId: id,
+      selectedItemIds: id ? [id] : [],
+      selectedConnectorId: null,
+      editingItemId: null
+    }),
+
+  toggleItemInSelection: (id) =>
+    set((s) => {
+      const has = s.selectedItemIds.includes(id)
+      const nextIds = has ? s.selectedItemIds.filter((x) => x !== id) : [...s.selectedItemIds, id]
+      return {
+        selectedItemIds: nextIds,
+        // Deselecting the focused item hands focus to whatever remains, so
+        // "the primary item" is never a stale id outside the selection.
+        selectedItemId: has ? (nextIds[nextIds.length - 1] ?? null) : id,
+        selectedConnectorId: null,
+        editingItemId: null
+      }
+    }),
+
+  setSelectedItems: (ids) =>
+    set({
+      selectedItemIds: ids,
+      selectedItemId: ids[ids.length - 1] ?? null,
+      selectedConnectorId: null,
+      editingItemId: null
+    }),
+
+  selectConnector: (id) =>
+    set({
+      selectedConnectorId: id,
+      selectedItemId: null,
+      selectedItemIds: [],
+      editingItemId: null
+    }),
+
+  deselectAll: () =>
+    set({
+      selectedItemId: null,
+      selectedItemIds: [],
+      selectedConnectorId: null,
+      editingItemId: null
+    }),
+
+  setMarquee: (rect) => set({ marquee: rect }),
+
+  setConnectorSource: (id) => set({ connectorSourceId: id }),
+
+  // Editing always narrows to exactly the item being edited — a multi-item
+  // selection has no meaning once you're typing into one of them.
+  startEditing: (id) =>
+    set({ editingItemId: id, selectedItemId: id, selectedItemIds: [id], selectedConnectorId: null }),
+  stopEditing: () => set({ editingItemId: null }),
+
+  requestFocusItem: (itemId) =>
+    set((s) => ({ focusRequest: { itemId, token: (s.focusRequest?.token ?? 0) + 1 } }))
 }))

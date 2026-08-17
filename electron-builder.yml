@@ -9,18 +9,78 @@ files:
   - out/renderer/**/*
   - '!out/mcp-server/**'
 extraResources:
+  # The MCP server is still a stub with no compiled output; `filter` on a
+  # missing `from` is a no-op rather than an error, so this stays harmless
+  # until there are real sources to ship.
   - from: out/mcp-server
     to: mcp-server
     filter:
       - '**/*'
+
 mac:
   target:
+    # zip alongside dmg: the dmg is for archiving/redistribution, but a zip
+    # unpacks straight to a runnable .app, which is the faster local install.
     - target: dmg
+      arch:
+        - arm64
+    - target: zip
       arch:
         - arm64
   icon: resources/icon.icns
   category: public.app-category.productivity
+  # This is a personal, locally-built app with no Developer ID, so it is not
+  # signed or notarized. Hardened runtime requires a real signing identity to
+  # be useful, so it stays off; see README for the one-time Gatekeeper step.
   hardenedRuntime: false
   identity: null
+  # Ships as a normal windowed app with a Dock icon (not a menu-bar agent).
+  extendInfo:
+    LSUIElement: false
+    NSHighResolutionCapable: true
+    # The board is stored under ~/Library/Application Support, so no
+    # user-selected file access is needed; declaring nothing keeps the app
+    # free of unnecessary TCC prompts.
 dmg:
   sign: false
+  # Standard drag-to-Applications layout.
+  contents:
+    - x: 140
+      y: 210
+      type: file
+    - x: 400
+      y: 210
+      type: link
+      path: /Applications
+
+win:
+  target:
+    # nsis is the normal installer; portable is a single .exe that runs with
+    # no install step, which is handy on a locked-down machine.
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: resources/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+
+linux:
+  target:
+    # AppImage runs on any distro without installing; deb covers
+    # Debian/Ubuntu via the package manager.
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: resources/icon.png
+  category: Office
+  synopsis: Canvas-based life & project board

@@ -11,9 +11,164 @@ export const SectionSchema = z.object({
 })
 export type Section = z.infer<typeof SectionSchema>
 
+// Tiptap/ProseMirror JSON document — opaque structured content, validated
+// loosely. This is what allows true per-character mixed rich-text
+// formatting (bold one word, italic another, per-character color/highlight)
+// to persist, since Konva can't render mixed inline formatting natively.
+export const TiptapContentSchema: z.ZodType<any> = z.any()
+
+const BaseItemFields = {
+  id: z.string(),
+  sectionId: z.string(),
+  x: z.number(),
+  y: z.number(),
+  w: z.number(),
+  h: z.number(),
+  zIndex: z.number().default(0),
+  // Sidebar-outline grouping ONLY — deliberately has no canvas meaning.
+  // Nesting an item under another in the Canvas element list changes how the
+  // list is organized; it does not move, parent, or otherwise couple the
+  // items on the canvas itself.
+  //
+  // `parentId` is the containing item's id (null = top level) and `listOrder`
+  // orders siblings within that parent. Both `.default()` rather than
+  // `.optional()` so boards saved before grouping existed load cleanly with
+  // a flat list instead of failing validation — no migration needed.
+  parentId: z.string().nullable().default(null),
+  listOrder: z.number().default(0),
+  createdAt: z.string(),
+  updatedAt: z.string()
+}
+
+export const TextItemSchema = z.object({
+  ...BaseItemFields,
+  type: z.literal('text'),
+  name: z.string(),
+  content: TiptapContentSchema,
+  fontFamily: z.string().default('Inter, system-ui, sans-serif'),
+  // Base size for the whole card, in px. `.default()` (rather than
+  // `.optional()`) means text items saved before this field existed load
+  // cleanly with the default instead of failing validation — no migration
+  // needed.
+  fontSize: z.number().min(8).max(96).default(14)
+})
+export type TextItem = z.infer<typeof TextItemSchema>
+
+export const PostItColorSchema = z.enum(['yellow', 'blue', 'pink'])
+export type PostItColor = z.infer<typeof PostItColorSchema>
+
+export const PostItItemSchema = z.object({
+  ...BaseItemFields,
+  type: z.literal('postit'),
+  name: z.string(),
+  text: z.string().default(''),
+  color: PostItColorSchema.default('yellow')
+})
+export type PostItItem = z.infer<typeof PostItItemSchema>
+
+// A small pill/chip on the canvas linking to a Section — the only editable
+// thing about it is the section's name (renaming it renames the Section
+// record itself, which is also what the sidebar list reflects). Not a
+// container; sections and their canvas link pills are the same underlying
+// concept with two entry points (sidebar list, or a pill placed on some
+// other section's canvas).
+export const SectionActivityStatusSchema = z.enum(['red', 'yellow', 'green'])
+export type SectionActivityStatus = z.infer<typeof SectionActivityStatusSchema>
+
+export const SectionLinkItemSchema = z.object({
+  ...BaseItemFields,
+  type: z.literal('section'),
+  linkedSectionId: z.string(),
+  activityStatus: SectionActivityStatusSchema.default('green')
+})
+export type SectionLinkItem = z.infer<typeof SectionLinkItemSchema>
+
+// A single node in a to-do list's tree — unlimited nesting depth, each node
+// can have its own deadline (at most one) and its own children (also
+// TodoNodes, recursively). `done` cascades: checking/unchecking a node
+// cascades DOWN to every descendant; a node with some-but-not-all children
+// checked shows as indeterminate (computed at render time, not stored) and
+// checking the LAST unchecked sibling cascades UP to auto-check the parent
+// chain (and unchecking any child cascades up to un-check ancestors).
+// How often a deadline recurs. A repeating deadline rolls its own date
+// forward to the current period and clears `done`, so the item comes back
+// unchecked each day/week/month/year.
+export const TodoRepeatSchema = z.enum(['daily', 'weekly', 'monthly', 'annually'])
+export type TodoRepeat = z.infer<typeof TodoRepeatSchema>
+
+export const TodoDeadlineSchema = z.object({
+  id: z.string(),
+  date: z.string(), // ISO 8601 date (YYYY-MM-DD, local calendar day)
+  // null = one-off deadline. `.default()` rather than `.optional()` so
+  // deadlines saved before repeats existed load cleanly as non-repeating.
+  repeat: TodoRepeatSchema.nullable().default(null)
+})
+export type TodoDeadline = z.infer<typeof TodoDeadlineSchema>
+
+export interface TodoNode {
+  id: string
+  text: string
+  done: boolean
+  deadline: TodoDeadline | null
+  children: TodoNode[]
+}
+
+// Input type allows omitted defaulted fields (text/done/deadline/children);
+// output (after zod applies defaults) always matches TodoNode exactly.
+export type TodoNodeInput = {
+  id: string
+  text?: string
+  done?: boolean
+  // `repeat` omitted here (not just optional on TodoDeadline) so older saved
+  // deadlines, which predate the field entirely, still parse.
+  deadline?: { id: string; date: string; repeat?: TodoRepeat | null } | null
+  children?: TodoNodeInput[]
+}
+
+export const TodoNodeSchema: z.ZodType<TodoNode, z.ZodTypeDef, TodoNodeInput> = z.lazy(() =>
+  z.object({
+    id: z.string(),
+    text: z.string().default(''),
+    done: z.boolean().default(false),
+    deadline: TodoDeadlineSchema.nullable().default(null),
+    children: z.array(TodoNodeSchema).default([])
+  })
+)
+
+export const TodoListItemSchema = z.object({
+  ...BaseItemFields,
+  type: z.literal('todo'),
+  name: z.string(),
+  children: z.array(TodoNodeSchema).default([])
+})
+export type TodoListItem = z.infer<typeof TodoListItemSchema>
+
+export const ItemSchema = z.discriminatedUnion('type', [
+  TextItemSchema,
+  PostItItemSchema,
+  SectionLinkItemSchema,
+  TodoListItemSchema
+])
+export type Item = z.infer<typeof ItemSchema>
+export type ItemType = Item['type']
+
+export const ConnectorStyleSchema = z.enum(['straight', 'elbow', 'curved'])
+export type ConnectorStyle = z.infer<typeof ConnectorStyleSchema>
+
+export const ConnectorSchema = z.object({
+  id: z.string(),
+  sectionId: z.string(),
+  fromItemId: z.string(),
+  toItemId: z.string(),
+  style: ConnectorStyleSchema.default('straight')
+})
+export type Connector = z.infer<typeof ConnectorSchema>
+
 export const BoardDocumentSchema = z.object({
   schemaVersion: z.number(),
-  sections: z.array(SectionSchema)
+  sections: z.array(SectionSchema),
+  items: z.array(ItemSchema).default([]),
+  connectors: z.array(ConnectorSchema).default([])
 })
 export type BoardDocument = z.infer<typeof BoardDocumentSchema>
 
@@ -22,7 +177,9 @@ export function createEmptyBoardDocument(): BoardDocument {
   const homeId = 'home'
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    sections: [{ id: homeId, name: 'Home', isHome: true, createdAt: now, order: 0 }]
+    sections: [{ id: homeId, name: 'Home', isHome: true, createdAt: now, order: 0 }],
+    items: [],
+    connectors: []
   }
 }
 
@@ -68,4 +225,19 @@ export function createDefaultSettings(): Settings {
     appearance: {},
     ai: { anthropic: {}, openai: {}, ollama: {} }
   })
+}
+
+// ---- Deadlines (aggregated across all to-do items for Calendar/Alerts) ----
+
+export interface DeadlineRef {
+  deadlineId: string
+  date: string
+  itemId: string
+  itemName: string
+  sectionId: string
+  sectionName: string
+  nodeId: string
+  nodeText: string
+  done: boolean
+  repeat: TodoRepeat | null
 }

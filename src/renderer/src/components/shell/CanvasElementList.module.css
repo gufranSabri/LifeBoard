@@ -1,0 +1,172 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--lb-radius-sm);
+}
+
+.row:hover {
+  background: var(--lb-bg-hover);
+}
+
+.rowSelected {
+  background: var(--lb-accent-muted);
+}
+
+.rowSelected .itemButton,
+.rowSelected .itemIcon {
+  color: var(--lb-accent);
+}
+
+.rowSelected:hover {
+  background: var(--lb-accent-muted);
+}
+
+.rowDragging {
+  opacity: 0.4;
+}
+
+/* Where a dragged row will land; its indent previews the resulting depth. */
+.dropIndicator {
+  height: 2px;
+  margin: 1px 4px 1px 0;
+  border-radius: 1px;
+  background: var(--lb-accent);
+  pointer-events: none;
+}
+
+.dragHandle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 26px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  padding: 0;
+  color: var(--lb-text-secondary);
+  cursor: grab;
+  /* Faintly visible at rest rather than fully hidden: an affordance nobody
+     can see is one nobody knows exists. Strengthens on row hover. */
+  opacity: 0.4;
+  touch-action: none;
+}
+
+.row:hover .dragHandle {
+  opacity: 1;
+}
+
+.dragHandle:hover {
+  background: var(--lb-bg-active-tab);
+  color: var(--lb-text-primary);
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+.collapseButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--lb-text-secondary);
+  padding: 0;
+}
+
+.collapseButton:hover {
+  background: var(--lb-bg-active-tab);
+}
+
+.itemButton {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-primary);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.itemIcon {
+  flex-shrink: 0;
+  color: var(--lb-text-secondary);
+}
+
+.itemName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.smallIconButton {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--lb-text-secondary);
+}
+
+.row:hover .smallIconButton {
+  display: flex;
+}
+
+.smallIconButton:hover {
+  background: var(--lb-bg-active-tab);
+  color: var(--lb-text-primary);
+}
+
+.editRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 2px 4px;
+}
+
+.renameInput {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--lb-bg-input);
+  border: 1px solid var(--lb-accent);
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-primary);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.editRow .smallIconButton {
+  display: flex;
+}
+
+.empty {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--lb-text-disabled);
+}

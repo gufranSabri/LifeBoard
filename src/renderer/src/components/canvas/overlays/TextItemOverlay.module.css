@@ -1,0 +1,110 @@
+.overlay {
+  pointer-events: none;
+  /* Deliberately no overflow:hidden here — the formatting toolbar is
+     positioned above this box (top: -38px) via .toolbar below, and clipping
+     would cut it off. Only .editorWrap (the actual text content) scrolls. */
+}
+
+.toolbar {
+  position: absolute;
+  top: -38px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--lb-bg-elevated);
+  border: 1px solid var(--lb-border-subtle);
+  border-radius: var(--lb-radius-md);
+  box-shadow: var(--lb-shadow-panel);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.fontSelect,
+.fontSizeSelect {
+  height: 22px;
+  font-size: 11px;
+  background: var(--lb-bg-input);
+  color: var(--lb-text-primary);
+  border: 1px solid var(--lb-border-subtle);
+  border-radius: 4px;
+}
+
+/* Narrower than the family picker — it only ever shows two digits. */
+.fontSizeSelect {
+  width: 48px;
+}
+
+.toolBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--lb-text-secondary);
+}
+
+.toolBtn:hover {
+  background: var(--lb-bg-hover);
+}
+
+.toolBtnActive {
+  background: var(--lb-accent-muted);
+  color: var(--lb-accent);
+}
+
+.swatchGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 4px;
+  border-left: 1px solid var(--lb-border-subtle);
+}
+
+.colorSwatch,
+.highlightSwatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  padding: 0;
+}
+
+/* No font-size here on purpose: it's set inline from the item's own
+   `fontSize` so the toolbar control is the single source of truth. */
+.editorWrap {
+  box-sizing: border-box;
+  padding: 6px 8px;
+  overflow: auto;
+  color: var(--lb-text-primary);
+}
+
+.editorWrap :global(.ProseMirror) {
+  height: 100%;
+  outline: none;
+}
+
+.editorWrap :global(.ProseMirror p) {
+  margin: 0 0 4px;
+}
+
+/* Relative units so headings track the card's base font size rather than
+   staying pinned at a fixed px value. */
+.editorWrap :global(.ProseMirror h1) {
+  font-size: 1.8em;
+  margin: 0 0 6px;
+}
+
+.editorWrap :global(.ProseMirror h2) {
+  font-size: 1.45em;
+  margin: 0 0 5px;
+}
+
+.editorWrap :global(.ProseMirror h3) {
+  font-size: 1.2em;
+  margin: 0 0 4px;
+}
