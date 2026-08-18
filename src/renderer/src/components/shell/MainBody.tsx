@@ -1,8 +1,9 @@
 import { LayoutGrid } from 'lucide-react'
-import { useUiStore, CALENDAR_TAB_ID } from '@renderer/state/uiStore'
+import { useUiStore, CALENDAR_TAB_ID, DASHBOARD_TAB_ID } from '@renderer/state/uiStore'
 import { TabBar } from './TabBar'
 import { CanvasView } from '../canvas/CanvasView'
 import { CalendarView } from '../calendar/CalendarView'
+import { DashboardView } from '../dashboard/DashboardView'
 import styles from './MainBody.module.css'
 
 export function MainBody(): JSX.Element {
@@ -24,7 +25,9 @@ export function MainBody(): JSX.Element {
                 className={styles.canvasSlot}
                 style={{ display: isActive ? 'block' : 'none' }}
               >
-                {tabId === CALENDAR_TAB_ID ? (
+                {tabId === DASHBOARD_TAB_ID ? (
+                  <DashboardView />
+                ) : tabId === CALENDAR_TAB_ID ? (
                   <CalendarView />
                 ) : (
                   <CanvasView sectionId={tabId} isActive={isActive} />

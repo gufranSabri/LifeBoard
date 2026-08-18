@@ -88,6 +88,15 @@ export interface DeadlineRef {
   repeat: TodoRepeat | null
 }
 
+// One line of the dashboard's daily schedule. `time` is free text so
+// "09:00", "before 6", and "after standup" are all valid.
+export interface ManifestoEntry {
+  id: string
+  time: string
+  text: string
+  order: number
+}
+
 export type Item = TextItem | PostItItem | SectionLinkItem | TodoListItem
 export type ItemType = Item['type']
 
@@ -137,16 +146,27 @@ interface BoardState {
     snapshot: { items: Item[]; connectors: Connector[] }
   ) => Promise<void>
 
-  deadlines: DeadlineRef[]
-  refreshDeadlines: () => Promise<void>
+  // Dashboard daily schedule.
+  manifesto: ManifestoEntry[]
+  loadManifesto: () => Promise<void>
+  addManifestoEntry: () => Promise<void>
+  updateManifestoEntry: (id: string, patch: { time?: string; text?: string }) => Promise<void>
+  deleteManifestoEntry: (id: string) => Promise<void>
+  reorderManifesto: (orderedIds: string[]) => Promise<void>
+
+  // User's display name, shown in the dashboard greeting.
+  userName: string
+  loadUserName: () => Promise<void>
+  setUserName: (name: string) => Promise<void>
 }
 
-export const useBoardStore = create<BoardState>((set) => ({
+export const useBoardStore = create<BoardState>((set, get) => ({
   loaded: false,
   sections: [],
   items: [],
   connectors: [],
-  deadlines: [],
+  manifesto: [],
+  userName: 'Ahmed',
 
   load: async () => {
     const state = await window.lifeboard.data.getFullState()
@@ -156,6 +176,51 @@ export const useBoardStore = create<BoardState>((set) => ({
       connectors: state.connectors,
       loaded: true
     })
+  },
+
+  loadManifesto: async () => {
+    set({ manifesto: await window.lifeboard.manifesto.list() })
+  },
+  addManifestoEntry: async () => {
+    const entry = await window.lifeboard.manifesto.create({})
+    set((s) => ({ manifesto: [...s.manifesto, entry] }))
+  },
+  updateManifestoEntry: async (id, patch) => {
+    // Optimistic: these are keystroke-frequency edits on a text field, so
+    // waiting for the IPC round-trip before showing the character would make
+    // typing feel laggy.
+    set((s) => ({
+      manifesto: s.manifesto.map((e) => (e.id === id ? { ...e, ...patch } : e))
+    }))
+    await window.lifeboard.manifesto.update(id, patch)
+  },
+  deleteManifestoEntry: async (id) => {
+    set((s) => ({ manifesto: s.manifesto.filter((e) => e.id !== id) }))
+    await window.lifeboard.manifesto.delete(id)
+  },
+  reorderManifesto: async (orderedIds) => {
+    // Apply locally first so the row lands where it was dropped without a
+    // visible round-trip, then let the persisted order be authoritative.
+    const rank = new Map(orderedIds.map((id, i) => [id, i]))
+    set((s) => ({
+      manifesto: [...s.manifesto]
+        .map((e) => ({ ...e, order: rank.get(e.id) ?? e.order }))
+        .sort((a, b) => a.order - b.order)
+    }))
+    set({ manifesto: await window.lifeboard.manifesto.reorder(orderedIds) })
+  },
+
+  loadUserName: async () => {
+    const settings = await window.lifeboard.settings.get()
+    if (typeof settings?.userName === 'string' && settings.userName) {
+      set({ userName: settings.userName })
+    }
+  },
+  setUserName: async (name) => {
+    const trimmed = name.trim()
+    if (!trimmed || trimmed === get().userName) return
+    set({ userName: trimmed })
+    await window.lifeboard.settings.update({ userName: trimmed })
   },
 
   createSection: async (name) => {
@@ -249,13 +314,13 @@ export const useBoardStore = create<BoardState>((set) => ({
       items: [...s.items.filter((i) => i.sectionId !== sectionId), ...snapshot.items],
       connectors: [...s.connectors.filter((c) => c.sectionId !== sectionId), ...snapshot.connectors]
     }))
-  },
-
-  refreshDeadlines: async () => {
-    const deadlines = await window.lifeboard.deadlines.aggregate()
-    set({ deadlines })
   }
 }))
+
+// NOTE: deadlines are deliberately NOT stored here. They are derived from
+// `items` via useDeadlines() / selectDeadlines(). A cached copy used to live
+// in this store and went stale the moment a to-do was checked on a canvas,
+// because only the views that happened to remount re-fetched it.
 
 // Live-patch from main-process-originated changes (e.g. future MCP tool
 // calls) by re-fetching full state. Simple and correct; can be made

@@ -14,7 +14,8 @@ import {
   type ItemType,
   type Connector,
   type ConnectorStyle,
-  type TodoNode
+  type TodoNode,
+  type ManifestoEntry
 } from './schema'
 import { getBoardFilePath, getBoardBackupFilePath, getSettingsFilePath, getDataDir } from './paths'
 import { runMigrations, BOARD_MIGRATIONS, SETTINGS_MIGRATIONS } from './migrations/index'
@@ -166,6 +167,63 @@ class BoardStore {
 
   private emit(event: Parameters<ChangeListener>[0]): void {
     for (const l of this.listeners) l(event)
+  }
+
+  // ---- manifesto (dashboard daily schedule) ----
+
+  listManifesto(): ManifestoEntry[] {
+    return [...this.board.manifesto].sort((a, b) => a.order - b.order)
+  }
+
+  createManifestoEntry(input: { time?: string; text?: string }): ManifestoEntry {
+    const maxOrder = this.board.manifesto.reduce((max, e) => Math.max(max, e.order + 1), 0)
+    const entry: ManifestoEntry = {
+      id: nanoid(10),
+      time: input.time ?? '',
+      text: input.text ?? '',
+      order: maxOrder
+    }
+    this.board.manifesto = [...this.board.manifesto, entry]
+    this.scheduleBoardWrite()
+    return entry
+  }
+
+  updateManifestoEntry(id: string, patch: { time?: string; text?: string }): ManifestoEntry | null {
+    let updated: ManifestoEntry | null = null
+    this.board.manifesto = this.board.manifesto.map((e) => {
+      if (e.id !== id) return e
+      updated = { ...e, ...patch }
+      return updated
+    })
+    if (updated) this.scheduleBoardWrite()
+    return updated
+  }
+
+  deleteManifestoEntry(id: string): void {
+    const before = this.board.manifesto.length
+    this.board.manifesto = this.board.manifesto.filter((e) => e.id !== id)
+    if (this.board.manifesto.length !== before) this.scheduleBoardWrite()
+  }
+
+  // Rewrites the whole ordering from an explicit id sequence — how the
+  // dashboard's drag-reorder commits. Any entry the caller didn't mention
+  // (a stale client list) is appended after the named ones in its existing
+  // relative order rather than dropped or left to collide with a new rank.
+  reorderManifesto(orderedIds: string[]): ManifestoEntry[] {
+    const rank = new Map(orderedIds.map((id, i) => [id, i]))
+    const named = this.board.manifesto.filter((e) => rank.has(e.id))
+    const unnamed = this.board.manifesto
+      .filter((e) => !rank.has(e.id))
+      .sort((a, b) => a.order - b.order)
+
+    const reordered = [
+      ...named.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!),
+      ...unnamed
+    ].map((e, i) => ({ ...e, order: i }))
+
+    this.board.manifesto = reordered
+    this.scheduleBoardWrite()
+    return this.listManifesto()
   }
 
   // ---- repeating deadlines ----

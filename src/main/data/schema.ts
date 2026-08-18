@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
-export const CURRENT_SCHEMA_VERSION = 1
+// Bumped to 2 for the "Home" → "HomeBoard" rename (see BOARD_MIGRATIONS).
+export const CURRENT_SCHEMA_VERSION = 2
 
 export const SectionSchema = z.object({
   id: z.string(),
@@ -164,11 +165,26 @@ export const ConnectorSchema = z.object({
 })
 export type Connector = z.infer<typeof ConnectorSchema>
 
+// One line of the dashboard's daily schedule. `time` is deliberately free
+// text, not a parsed time: "09:00", "before 6", and "after standup" are all
+// equally valid ways to place something in a day.
+export const ManifestoEntrySchema = z.object({
+  id: z.string(),
+  time: z.string().default(''),
+  text: z.string().default(''),
+  order: z.number().default(0)
+})
+export type ManifestoEntry = z.infer<typeof ManifestoEntrySchema>
+
 export const BoardDocumentSchema = z.object({
   schemaVersion: z.number(),
   sections: z.array(SectionSchema),
   items: z.array(ItemSchema).default([]),
-  connectors: z.array(ConnectorSchema).default([])
+  connectors: z.array(ConnectorSchema).default([]),
+  // Dashboard "manifesto" — the day's schedule. A flat ordered list (no
+  // nesting), each entry pairing a free-text time with what to do then.
+  // `.default([])` so boards saved before the dashboard existed load fine.
+  manifesto: z.array(ManifestoEntrySchema).default([])
 })
 export type BoardDocument = z.infer<typeof BoardDocumentSchema>
 
@@ -177,9 +193,10 @@ export function createEmptyBoardDocument(): BoardDocument {
   const homeId = 'home'
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    sections: [{ id: homeId, name: 'Home', isHome: true, createdAt: now, order: 0 }],
+    sections: [{ id: homeId, name: 'HomeBoard', isHome: true, createdAt: now, order: 0 }],
     items: [],
-    connectors: []
+    connectors: [],
+    manifesto: []
   }
 }
 
@@ -196,6 +213,8 @@ export type AiProviderName = z.infer<typeof AiProviderSchema>
 
 export const SettingsSchema = z.object({
   schemaVersion: z.number(),
+  // Shown in the dashboard's greeting. Editable there; defaults to 'Ahmed'.
+  userName: z.string().default('Ahmed'),
   appearance: z.object({
     theme: ThemeSchema.default('dark'),
     textSize: TextSizeSchema.default('medium'),

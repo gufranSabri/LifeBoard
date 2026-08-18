@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   startOfMonth,
   endOfMonth,
@@ -13,8 +13,9 @@ import {
   parseISO
 } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useBoardStore, type DeadlineRef } from '@renderer/state/boardStore'
+import type { DeadlineRef } from '@renderer/state/boardStore'
 import { useUiStore } from '@renderer/state/uiStore'
+import { useDeadlines } from '@renderer/hooks/useDeadlines'
 import styles from './CalendarView.module.css'
 
 const PRIORITY_DOT_LIMIT = 3
@@ -24,17 +25,13 @@ const PRIORITY_DOT_LIMIT = 3
 // popover listing that day's deadlines; clicking one switches to (or
 // opens) that item's section tab and focuses/selects it on canvas.
 export function CalendarView(): JSX.Element {
-  const deadlines = useBoardStore((s) => s.deadlines)
-  const refreshDeadlines = useBoardStore((s) => s.refreshDeadlines)
+  // Derived from items, so canvas edits show up here immediately.
+  const deadlines = useDeadlines()
   const openTab = useUiStore((s) => s.openTab)
   const requestFocusItem = useUiStore((s) => s.requestFocusItem)
 
   const [monthCursor, setMonthCursor] = useState(() => new Date())
   const [openDay, setOpenDay] = useState<string | null>(null)
-
-  useEffect(() => {
-    void refreshDeadlines()
-  }, [refreshDeadlines])
 
   const monthStart = startOfMonth(monthCursor)
   const monthEnd = endOfMonth(monthCursor)

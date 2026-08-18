@@ -59,7 +59,7 @@ export function SectionLinkNode({ item, section, onClick, onGroupDragEnd }: Prop
   const didDrag = useRef(false)
   const textRef = useRef<Konva.Text>(null)
 
-  const name = section?.name ?? '(deleted section)'
+  const name = section?.name ?? '(deleted board)'
 
   // Auto-fit width to the label: measure the text with Konva's own text
   // measurement (matches exactly what renders, unlike DOM canvas

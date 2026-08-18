@@ -63,6 +63,21 @@ export function CanvasElementList({ sectionId }: Props): JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(() => new Set())
+  const collapseAllSignal = useUiStore((s) => s.collapseAllSignal)
+
+  // "Collapse all" from the sidebar's Canvas header. Collapses every row that
+  // actually has children — collapsing leaves would be meaningless and would
+  // also make the set grow without bound as items come and go.
+  useEffect(() => {
+    if (collapseAllSignal === 0) return // initial mount, not a real request
+    setCollapsedIds(
+      new Set(items.filter((i) => items.some((c) => c.parentId === i.id)).map((i) => i.id))
+    )
+    // Deliberately keyed on the signal ALONE. Adding `items` would re-run this
+    // (and re-collapse everything the user just expanded) on any item edit —
+    // the signal is the whole trigger; `items` is only read to build the set.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapseAllSignal])
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [drop, setDrop] = useState<{ gapIndex: number; target: ElementDropTarget } | null>(null)
   const dropRef = useRef<{ gapIndex: number; target: ElementDropTarget } | null>(null)

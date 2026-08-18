@@ -56,14 +56,6 @@ alternative is **System Settings → Privacy & Security → "Open Anyway"**.
 The build targets Apple Silicon (`arm64`). On an Intel Mac, change `--arm64`
 to `--x64` in the `package:mac` script.
 
-If `package:mac` fails during its icon step (`Cannot read properties of
-undefined (reading 'whenReady')`), the committed `resources/icon.icns` is
-already up to date — skip the regeneration and package directly:
-
-```bash
-npm run build && npx electron-builder --mac --arm64
-```
-
 ### Windows
 
 ```bash

@@ -8,6 +8,13 @@ export type PanelKind = 'notifications' | 'chat' | 'settings' | null
 // check and MainBody renders it specially (CalendarView, not CanvasView).
 export const CALENDAR_TAB_ID = '__calendar__'
 
+// Same pseudo-tab arrangement as the Calendar: not backed by a Section, so
+// it's exempt from pruneTabs and rendered specially by MainBody.
+export const DASHBOARD_TAB_ID = '__dashboard__'
+
+// Pseudo-tabs are the tabs with no Section record behind them.
+export const PSEUDO_TAB_IDS: readonly string[] = [CALENDAR_TAB_ID, DASHBOARD_TAB_ID]
+
 // What clicking the canvas currently does:
 //  - null: nothing armed, canvas clicks just deselect
 //  - { kind: 'item', itemType }: next canvas click creates that item type
@@ -58,6 +65,8 @@ interface UiState {
    * — call whenever the board's section list changes, so a deleted
    * section's tab doesn't linger as a dead reference. */
   pruneTabs: (validSectionIds: Set<string>) => void
+  collapseAllSignal: number
+  collapseAllElements: () => void
   togglePanel: (panel: Exclude<PanelKind, null>) => void
   closePanel: () => void
   setArmedTool: (tool: ArmedTool) => void
@@ -112,14 +121,20 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   pruneTabs: (validSectionIds) => {
     const { openTabs, activeTabId } = get()
-    const nextTabs = openTabs.filter((id) => id === CALENDAR_TAB_ID || validSectionIds.has(id))
+    const keep = (id: string): boolean => PSEUDO_TAB_IDS.includes(id) || validSectionIds.has(id)
+    const nextTabs = openTabs.filter(keep)
     if (nextTabs.length === openTabs.length) return // nothing to prune
     const nextActive =
-      activeTabId && (activeTabId === CALENDAR_TAB_ID || validSectionIds.has(activeTabId))
-        ? activeTabId
-        : (nextTabs[nextTabs.length - 1] ?? null)
+      activeTabId && keep(activeTabId) ? activeTabId : (nextTabs[nextTabs.length - 1] ?? null)
     set({ openTabs: nextTabs, activeTabId: nextActive })
   },
+
+  // Bumped to broadcast "collapse everything" to the sidebar's element list.
+  // A counter rather than a boolean because the signal is an EVENT, not a
+  // state: collapsing twice in a row must fire twice, and the list keeps its
+  // own per-item expansion state that this only nudges.
+  collapseAllSignal: 0,
+  collapseAllElements: () => set((s) => ({ collapseAllSignal: s.collapseAllSignal + 1 })),
 
   togglePanel: (panel) => set((s) => ({ activePanel: s.activePanel === panel ? null : panel })),
 

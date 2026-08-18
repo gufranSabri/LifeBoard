@@ -35,6 +35,15 @@ export const lifeboardApi = {
     create: (input: Record<string, unknown>) => invoke<any>('lifeboard:connectors:create', input),
     delete: (id: string) => invoke<void>('lifeboard:connectors:delete', id)
   },
+  manifesto: {
+    list: () => invoke<any[]>('lifeboard:manifesto:list'),
+    create: (input: { time?: string; text?: string }) =>
+      invoke<any>('lifeboard:manifesto:create', input),
+    update: (id: string, patch: { time?: string; text?: string }) =>
+      invoke<any>('lifeboard:manifesto:update', id, patch),
+    delete: (id: string) => invoke<void>('lifeboard:manifesto:delete', id),
+    reorder: (orderedIds: string[]) => invoke<any[]>('lifeboard:manifesto:reorder', orderedIds)
+  },
   settings: {
     get: () => invoke<any>('lifeboard:settings:get'),
     update: (patch: Record<string, unknown>) => invoke<any>('lifeboard:settings:update', patch)

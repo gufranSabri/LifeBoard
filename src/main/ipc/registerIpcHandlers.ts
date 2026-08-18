@@ -54,6 +54,16 @@ export function registerIpcHandlers(): void {
       boardStore.replaceSectionItems(sectionId, items as any, connectors as any)
   )
 
+  handle('lifeboard:manifesto:list', () => boardStore.listManifesto())
+  handle('lifeboard:manifesto:create', (_e, input) => boardStore.createManifestoEntry(input ?? {}))
+  handle('lifeboard:manifesto:update', (_e, id: string, patch) =>
+    boardStore.updateManifestoEntry(id, patch)
+  )
+  handle('lifeboard:manifesto:delete', (_e, id: string) => boardStore.deleteManifestoEntry(id))
+  handle('lifeboard:manifesto:reorder', (_e, orderedIds: string[]) =>
+    boardStore.reorderManifesto(orderedIds)
+  )
+
   handle('lifeboard:settings:get', () => boardStore.getSettings())
   handle('lifeboard:settings:update', (_e, patch) => boardStore.updateSettings(patch))
 

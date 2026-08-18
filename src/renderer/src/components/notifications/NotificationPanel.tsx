@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
 import { format, parseISO, isToday, compareAsc } from 'date-fns'
-import { useBoardStore, type DeadlineRef } from '@renderer/state/boardStore'
+import type { DeadlineRef } from '@renderer/state/boardStore'
 import { useUiStore } from '@renderer/state/uiStore'
+import { useDeadlines } from '@renderer/hooks/useDeadlines'
 import styles from './NotificationPanel.module.css'
 
 // Dropdown panel anchored under the header's bell icon — shows ONLY what is
@@ -12,15 +12,11 @@ import styles from './NotificationPanel.module.css'
 // answers "what needs attention today", and the Calendar tab remains the
 // place to see the full timeline.
 export function NotificationPanel(): JSX.Element {
-  const deadlines = useBoardStore((s) => s.deadlines)
-  const refreshDeadlines = useBoardStore((s) => s.refreshDeadlines)
+  // Derived from items, so canvas edits show up here immediately.
+  const deadlines = useDeadlines()
   const openTab = useUiStore((s) => s.openTab)
   const requestFocusItem = useUiStore((s) => s.requestFocusItem)
   const closePanel = useUiStore((s) => s.closePanel)
-
-  useEffect(() => {
-    void refreshDeadlines()
-  }, [refreshDeadlines])
 
   const dueToday = deadlines
     .filter((d) => !d.done && isToday(parseISO(d.date)))

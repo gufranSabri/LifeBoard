@@ -1,5 +1,12 @@
-import { ChevronsLeft, ChevronsRight, Home, LayoutGrid } from 'lucide-react'
-import { useUiStore } from '@renderer/state/uiStore'
+import {
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronsDownUp,
+  Home,
+  LayoutDashboard,
+  LayoutGrid
+} from 'lucide-react'
+import { useUiStore, DASHBOARD_TAB_ID } from '@renderer/state/uiStore'
 import { useBoardStore } from '@renderer/state/boardStore'
 import { CanvasElementList } from './CanvasElementList'
 import styles from './Sidebar.module.css'
@@ -15,6 +22,7 @@ export function Sidebar(): JSX.Element {
   const toggleSidebar = useUiStore((s) => s.toggleSidebar)
   const openTab = useUiStore((s) => s.openTab)
   const activeTabId = useUiStore((s) => s.activeTabId)
+  const collapseAllElements = useUiStore((s) => s.collapseAllElements)
 
   const sections = useBoardStore((s) => s.sections)
   const home = sections.find((s) => s.isHome)
@@ -48,8 +56,17 @@ export function Sidebar(): JSX.Element {
         </button>
       </div>
 
-      {home && (
-        <nav className={styles.nav}>
+      <nav className={styles.nav}>
+        <button
+          className={`${styles.navItem} ${
+            activeTabId === DASHBOARD_TAB_ID ? styles.navItemActive : ''
+          }`}
+          onClick={() => openTab(DASHBOARD_TAB_ID)}
+        >
+          <LayoutDashboard size={15} />
+          <span>Dashboard</span>
+        </button>
+        {home && (
           <button
             className={`${styles.navItem} ${activeTabId === home.id ? styles.navItemActive : ''}`}
             onClick={() => openTab(home.id)}
@@ -57,8 +74,8 @@ export function Sidebar(): JSX.Element {
             <Home size={15} />
             <span>{home.name}</span>
           </button>
-        </nav>
-      )}
+        )}
+      </nav>
 
       <div className={styles.sectionGroup}>
         <div className={styles.sectionGroupHeader}>
@@ -66,6 +83,14 @@ export function Sidebar(): JSX.Element {
             <LayoutGrid size={13} />
             <span>Canvas</span>
           </div>
+          <button
+            className={styles.sectionGroupAction}
+            onClick={collapseAllElements}
+            aria-label="Collapse all groups"
+            title="Collapse all groups"
+          >
+            <ChevronsDownUp size={14} />
+          </button>
         </div>
         {activeTabId ? (
           <CanvasElementList sectionId={activeTabId} />
