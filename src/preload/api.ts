@@ -14,11 +14,11 @@ export const lifeboardApi = {
   data: {
     getFullState: () => invoke<any>('lifeboard:data:getFullState')
   },
-  sections: {
-    create: (name: string) => invoke<any>('lifeboard:sections:create', name),
-    rename: (id: string, name: string) => invoke<void>('lifeboard:sections:rename', id, name),
-    delete: (id: string) => invoke<void>('lifeboard:sections:delete', id),
-    list: () => invoke<any[]>('lifeboard:sections:list')
+  boards: {
+    create: (name: string) => invoke<any>('lifeboard:boards:create', name),
+    rename: (id: string, name: string) => invoke<void>('lifeboard:boards:rename', id, name),
+    delete: (id: string) => invoke<void>('lifeboard:boards:delete', id),
+    list: () => invoke<any[]>('lifeboard:boards:list')
   },
   items: {
     create: (input: Record<string, unknown>) => invoke<any>('lifeboard:items:create', input),
@@ -28,8 +28,8 @@ export const lifeboardApi = {
     resize: (id: string, x: number, y: number, w: number, h: number) =>
       invoke<any>('lifeboard:items:resize', id, x, y, w, h),
     delete: (id: string) => invoke<void>('lifeboard:items:delete', id),
-    replaceSectionItems: (sectionId: string, items: unknown[], connectors: unknown[]) =>
-      invoke<void>('lifeboard:items:replaceSectionItems', sectionId, items, connectors)
+    replaceBoardItems: (boardId: string, items: unknown[], connectors: unknown[]) =>
+      invoke<void>('lifeboard:items:replaceBoardItems', boardId, items, connectors)
   },
   connectors: {
     create: (input: Record<string, unknown>) => invoke<any>('lifeboard:connectors:create', input),
@@ -53,7 +53,7 @@ export const lifeboardApi = {
   },
   events: {
     onDataChanged: (
-      cb: (event: { scope: 'section' | 'item' | 'connector'; id: string; sectionId: string }) => void
+      cb: (event: { scope: 'board' | 'item' | 'connector'; id: string; boardId: string }) => void
     ) => on('lifeboard:data:changed', cb)
   }
 }

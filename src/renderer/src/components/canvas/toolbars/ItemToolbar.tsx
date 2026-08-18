@@ -6,7 +6,7 @@ const TOOLS = [
   { itemType: 'text' as const, label: 'Text', icon: Type, enabled: true },
   { itemType: 'postit' as const, label: 'Post-it Note', icon: StickyNote, enabled: true },
   { itemType: 'todo' as const, label: 'To-do List', icon: ListChecks, enabled: true },
-  { itemType: 'section' as const, label: 'Section', icon: FolderKanban, enabled: true }
+  { itemType: 'board' as const, label: 'Board', icon: FolderKanban, enabled: true }
 ]
 
 export function ItemToolbar(): JSX.Element {
@@ -26,7 +26,7 @@ export function ItemToolbar(): JSX.Element {
               setArmedTool(
                 isActive
                   ? null
-                  : { kind: 'item', itemType: itemType as 'text' | 'postit' | 'todo' | 'section' }
+                  : { kind: 'item', itemType: itemType as 'text' | 'postit' | 'todo' | 'board' }
               )
             }
             title={label}

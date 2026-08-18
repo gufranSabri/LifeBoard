@@ -1,16 +1,17 @@
 import { z } from 'zod'
 
-// Bumped to 2 for the "Home" → "HomeBoard" rename (see BOARD_MIGRATIONS).
-export const CURRENT_SCHEMA_VERSION = 2
+// 2: "Home" → "HomeBoard" rename. 3: "Section" → "Board" rename, including
+// the persisted field names. See BOARD_MIGRATIONS.
+export const CURRENT_SCHEMA_VERSION = 3
 
-export const SectionSchema = z.object({
+export const BoardSchema = z.object({
   id: z.string(),
   name: z.string(),
   isHome: z.boolean().default(false),
   createdAt: z.string(),
   order: z.number()
 })
-export type Section = z.infer<typeof SectionSchema>
+export type Board = z.infer<typeof BoardSchema>
 
 // Tiptap/ProseMirror JSON document — opaque structured content, validated
 // loosely. This is what allows true per-character mixed rich-text
@@ -20,7 +21,7 @@ export const TiptapContentSchema: z.ZodType<any> = z.any()
 
 const BaseItemFields = {
   id: z.string(),
-  sectionId: z.string(),
+  boardId: z.string(),
   x: z.number(),
   y: z.number(),
   w: z.number(),
@@ -67,22 +68,22 @@ export const PostItItemSchema = z.object({
 })
 export type PostItItem = z.infer<typeof PostItItemSchema>
 
-// A small pill/chip on the canvas linking to a Section — the only editable
-// thing about it is the section's name (renaming it renames the Section
+// A small pill/chip on the canvas linking to a Board — the only editable
+// thing about it is the board's name (renaming it renames the Board
 // record itself, which is also what the sidebar list reflects). Not a
-// container; sections and their canvas link pills are the same underlying
+// container; boards and their canvas link pills are the same underlying
 // concept with two entry points (sidebar list, or a pill placed on some
-// other section's canvas).
-export const SectionActivityStatusSchema = z.enum(['red', 'yellow', 'green'])
-export type SectionActivityStatus = z.infer<typeof SectionActivityStatusSchema>
+// other board's canvas).
+export const BoardActivityStatusSchema = z.enum(['red', 'yellow', 'green'])
+export type BoardActivityStatus = z.infer<typeof BoardActivityStatusSchema>
 
-export const SectionLinkItemSchema = z.object({
+export const BoardLinkItemSchema = z.object({
   ...BaseItemFields,
-  type: z.literal('section'),
-  linkedSectionId: z.string(),
-  activityStatus: SectionActivityStatusSchema.default('green')
+  type: z.literal('board'),
+  linkedBoardId: z.string(),
+  activityStatus: BoardActivityStatusSchema.default('green')
 })
-export type SectionLinkItem = z.infer<typeof SectionLinkItemSchema>
+export type BoardLinkItem = z.infer<typeof BoardLinkItemSchema>
 
 // A single node in a to-do list's tree — unlimited nesting depth, each node
 // can have its own deadline (at most one) and its own children (also
@@ -147,7 +148,7 @@ export type TodoListItem = z.infer<typeof TodoListItemSchema>
 export const ItemSchema = z.discriminatedUnion('type', [
   TextItemSchema,
   PostItItemSchema,
-  SectionLinkItemSchema,
+  BoardLinkItemSchema,
   TodoListItemSchema
 ])
 export type Item = z.infer<typeof ItemSchema>
@@ -158,7 +159,7 @@ export type ConnectorStyle = z.infer<typeof ConnectorStyleSchema>
 
 export const ConnectorSchema = z.object({
   id: z.string(),
-  sectionId: z.string(),
+  boardId: z.string(),
   fromItemId: z.string(),
   toItemId: z.string(),
   style: ConnectorStyleSchema.default('straight')
@@ -178,7 +179,7 @@ export type ManifestoEntry = z.infer<typeof ManifestoEntrySchema>
 
 export const BoardDocumentSchema = z.object({
   schemaVersion: z.number(),
-  sections: z.array(SectionSchema),
+  boards: z.array(BoardSchema),
   items: z.array(ItemSchema).default([]),
   connectors: z.array(ConnectorSchema).default([]),
   // Dashboard "manifesto" — the day's schedule. A flat ordered list (no
@@ -193,7 +194,7 @@ export function createEmptyBoardDocument(): BoardDocument {
   const homeId = 'home'
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    sections: [{ id: homeId, name: 'HomeBoard', isHome: true, createdAt: now, order: 0 }],
+    boards: [{ id: homeId, name: 'HomeBoard', isHome: true, createdAt: now, order: 0 }],
     items: [],
     connectors: [],
     manifesto: []
@@ -253,8 +254,8 @@ export interface DeadlineRef {
   date: string
   itemId: string
   itemName: string
-  sectionId: string
-  sectionName: string
+  boardId: string
+  boardName: string
   nodeId: string
   nodeText: string
   done: boolean

@@ -9,7 +9,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   type BoardDocument,
   type Settings,
-  type Section,
+  type Board,
   type Item,
   type ItemType,
   type Connector,
@@ -24,9 +24,9 @@ import { rollRepeatingDeadlines, todayKey } from './todoRepeat'
 const WRITE_DEBOUNCE_MS = 300
 
 type ChangeListener = (event: {
-  scope: 'section' | 'item' | 'connector'
+  scope: 'board' | 'item' | 'connector'
   id: string
-  sectionId: string
+  boardId: string
 }) => void
 
 function atomicWriteJson(filePath: string, data: unknown): void {
@@ -230,7 +230,7 @@ class BoardStore {
 
   // Advances every repeating to-do deadline that has fallen into a past
   // period, clearing `done` so the task reappears outstanding. Returns the
-  // ids of the sections whose items changed (empty when nothing was due),
+  // ids of the boards whose items changed (empty when nothing was due),
   // so callers can emit change events only where needed.
   //
   // Runs on demand rather than on a timer at the moment of rollover: the app
@@ -238,7 +238,7 @@ class BoardStore {
   // comparing dates whenever we look, not from firing at the right instant.
   rollRepeatingTodos(now: Date = new Date()): string[] {
     const today = todayKey(now)
-    const touchedSections = new Set<string>()
+    const touchedBoards = new Set<string>()
     let anyChanged = false
 
     this.board.items = this.board.items.map((item) => {
@@ -246,101 +246,101 @@ class BoardStore {
       const { nodes, changed } = rollRepeatingDeadlines(item.children, today)
       if (!changed) return item
       anyChanged = true
-      touchedSections.add(item.sectionId)
+      touchedBoards.add(item.boardId)
       return { ...item, children: nodes, updatedAt: new Date().toISOString() }
     })
 
     if (anyChanged) {
       this.scheduleBoardWrite()
       // Renderers refetch full state on any change event, so one emit per
-      // affected section is enough to refresh the canvas, calendar and
+      // affected board is enough to refresh the canvas, calendar and
       // alerts panel together.
-      for (const sectionId of touchedSections) {
-        this.emit({ scope: 'item', id: sectionId, sectionId })
+      for (const boardId of touchedBoards) {
+        this.emit({ scope: 'item', id: boardId, boardId })
       }
     }
-    return [...touchedSections]
+    return [...touchedBoards]
   }
 
   // ---- reads ----
 
   getFullState(): {
-    sections: Section[]
+    boards: Board[]
     items: Item[]
     connectors: Connector[]
     settings: Settings
   } {
     return {
-      sections: this.board.sections,
+      boards: this.board.boards,
       items: this.board.items,
       connectors: this.board.connectors,
       settings: this.settings
     }
   }
 
-  listSections(): Section[] {
-    return [...this.board.sections].sort((a, b) => a.order - b.order)
+  listBoards(): Board[] {
+    return [...this.board.boards].sort((a, b) => a.order - b.order)
   }
 
   getSettings(): Settings {
     return this.settings
   }
 
-  // ---- section mutations ----
+  // ---- board mutations ----
 
-  createSection(name: string): Section {
-    const maxOrder = this.board.sections.reduce((m, s) => Math.max(m, s.order), -1)
-    const section: Section = {
+  createBoard(name: string): Board {
+    const maxOrder = this.board.boards.reduce((m, s) => Math.max(m, s.order), -1)
+    const board: Board = {
       id: nanoid(10),
       name,
       isHome: false,
       createdAt: new Date().toISOString(),
       order: maxOrder + 1
     }
-    this.board.sections.push(section)
+    this.board.boards.push(board)
     this.scheduleBoardWrite()
-    this.emit({ scope: 'section', id: section.id, sectionId: section.id })
-    return section
+    this.emit({ scope: 'board', id: board.id, boardId: board.id })
+    return board
   }
 
-  renameSection(id: string, name: string): void {
-    const section = this.board.sections.find((s) => s.id === id)
-    if (!section) throw new Error(`Section not found: ${id}`)
-    section.name = name
+  renameBoard(id: string, name: string): void {
+    const board = this.board.boards.find((s) => s.id === id)
+    if (!board) throw new Error(`Board not found: ${id}`)
+    board.name = name
     this.scheduleBoardWrite()
-    this.emit({ scope: 'section', id, sectionId: id })
+    this.emit({ scope: 'board', id, boardId: id })
   }
 
-  deleteSection(id: string): void {
-    const section = this.board.sections.find((s) => s.id === id)
-    if (section?.isHome) throw new Error('Cannot delete the Home section')
-    const itemIds = new Set(this.board.items.filter((i) => i.sectionId === id).map((i) => i.id))
-    this.board.items = this.board.items.filter((i) => i.sectionId !== id)
+  deleteBoard(id: string): void {
+    const board = this.board.boards.find((s) => s.id === id)
+    if (board?.isHome) throw new Error('Cannot delete the Home board')
+    const itemIds = new Set(this.board.items.filter((i) => i.boardId === id).map((i) => i.id))
+    this.board.items = this.board.items.filter((i) => i.boardId !== id)
     this.board.connectors = this.board.connectors.filter(
-      (c) => !itemIds.has(c.fromItemId) && !itemIds.has(c.toItemId) && c.sectionId !== id
+      (c) => !itemIds.has(c.fromItemId) && !itemIds.has(c.toItemId) && c.boardId !== id
     )
-    this.board.sections = this.board.sections.filter((s) => s.id !== id)
-    // Any section-link pill elsewhere pointing at this now-deleted section
+    this.board.boards = this.board.boards.filter((s) => s.id !== id)
+    // Any board-link pill elsewhere pointing at this now-deleted board
     // would be a dangling link — remove those pills too.
     this.board.items = this.board.items.filter(
-      (i) => !(i.type === 'section' && i.linkedSectionId === id)
+      (i) => !(i.type === 'board' && i.linkedBoardId === id)
     )
     this.scheduleBoardWrite()
-    this.emit({ scope: 'section', id, sectionId: id })
+    this.emit({ scope: 'board', id, boardId: id })
   }
 
   // ---- item mutations ----
 
-  // Next free sidebar-list slot at the top level of a section, so a newly
+  // Next free sidebar-list slot at the top level of a board, so a newly
   // created item lands at the end of the list rather than colliding with an
   // existing item's order.
-  private nextListOrder(sectionId: string): number {
-    const siblings = this.board.items.filter((i) => i.sectionId === sectionId && !i.parentId)
+  private nextListOrder(boardId: string): number {
+    const siblings = this.board.items.filter((i) => i.boardId === boardId && !i.parentId)
     return siblings.reduce((max, i) => Math.max(max, i.listOrder + 1), 0)
   }
 
   createItem(input: {
-    sectionId: string
+    boardId: string
     type: ItemType
     x?: number
     y?: number
@@ -352,21 +352,21 @@ class BoardStore {
     const defaultsByType: Record<ItemType, { w: number; h: number }> = {
       text: { w: 260, h: 100 },
       postit: { w: 180, h: 180 },
-      section: { w: 140, h: 34 },
+      board: { w: 140, h: 34 },
       todo: { w: 280, h: 120 }
     }
     const dims = defaultsByType[input.type]
     const base = {
       id: nanoid(10),
-      sectionId: input.sectionId,
+      boardId: input.boardId,
       x: input.x ?? 40,
       y: input.y ?? 40,
       w: input.w ?? dims.w,
       h: input.h ?? dims.h,
       zIndex: 0,
-      // New items start ungrouped, at the end of the section's sidebar list.
+      // New items start ungrouped, at the end of the board's sidebar list.
       parentId: null,
-      listOrder: this.nextListOrder(input.sectionId),
+      listOrder: this.nextListOrder(input.boardId),
       createdAt: now,
       updatedAt: now
     }
@@ -398,14 +398,14 @@ class BoardStore {
           color: (input.color as 'yellow' | 'blue' | 'pink') ?? 'yellow'
         }
         break
-      case 'section': {
-        const name = (input.name as string) ?? 'New Section'
-        const linkedSectionId =
-          (input.linkedSectionId as string | undefined) ?? this.createSection(name).id
+      case 'board': {
+        const name = (input.name as string) ?? 'New Board'
+        const linkedBoardId =
+          (input.linkedBoardId as string | undefined) ?? this.createBoard(name).id
         item = {
           ...base,
-          type: 'section',
-          linkedSectionId,
+          type: 'board',
+          linkedBoardId,
           activityStatus: (input.activityStatus as 'red' | 'yellow' | 'green') ?? 'green'
         }
         break
@@ -422,7 +422,7 @@ class BoardStore {
 
     this.board.items.push(item)
     this.scheduleBoardWrite()
-    this.emit({ scope: 'item', id: item.id, sectionId: item.sectionId })
+    this.emit({ scope: 'item', id: item.id, boardId: item.boardId })
     return item
   }
 
@@ -439,7 +439,7 @@ class BoardStore {
     } as Item
     this.board.items[idx] = updated
     this.scheduleBoardWrite()
-    this.emit({ scope: 'item', id, sectionId: updated.sectionId })
+    this.emit({ scope: 'item', id, boardId: updated.boardId })
     return updated
   }
 
@@ -455,14 +455,14 @@ class BoardStore {
     const item = this.board.items.find((i) => i.id === id)
     if (!item) return
 
-    // A section-link pill's lifecycle IS its Section's lifecycle — deleting
-    // the pill must also delete the underlying Section record (and that
-    // section's own items/connectors/dangling pills elsewhere), otherwise
-    // the Section keeps existing forever with no pill pointing at it. This
-    // also removes the pill item itself via deleteSection's dangling-link
+    // A board-link pill's lifecycle IS its Board's lifecycle — deleting
+    // the pill must also delete the underlying Board record (and that
+    // board's own items/connectors/dangling pills elsewhere), otherwise
+    // the Board keeps existing forever with no pill pointing at it. This
+    // also removes the pill item itself via deleteBoard's dangling-link
     // cleanup, so no separate item removal is needed in this branch.
-    if (item.type === 'section') {
-      this.deleteSection(item.linkedSectionId)
+    if (item.type === 'board') {
+      this.deleteBoard(item.linkedBoardId)
       return
     }
 
@@ -480,27 +480,27 @@ class BoardStore {
       (c) => c.fromItemId !== id && c.toItemId !== id
     )
     this.scheduleBoardWrite()
-    this.emit({ scope: 'item', id, sectionId: item.sectionId })
+    this.emit({ scope: 'item', id, boardId: item.boardId })
   }
 
   // ---- connector mutations ----
 
   createConnector(input: {
-    sectionId: string
+    boardId: string
     fromItemId: string
     toItemId: string
     style?: ConnectorStyle
   }): Connector {
     const connector: Connector = {
       id: nanoid(10),
-      sectionId: input.sectionId,
+      boardId: input.boardId,
       fromItemId: input.fromItemId,
       toItemId: input.toItemId,
       style: input.style ?? 'straight'
     }
     this.board.connectors.push(connector)
     this.scheduleBoardWrite()
-    this.emit({ scope: 'connector', id: connector.id, sectionId: connector.sectionId })
+    this.emit({ scope: 'connector', id: connector.id, boardId: connector.boardId })
     return connector
   }
 
@@ -509,23 +509,23 @@ class BoardStore {
     if (!connector) return
     this.board.connectors = this.board.connectors.filter((c) => c.id !== id)
     this.scheduleBoardWrite()
-    this.emit({ scope: 'connector', id, sectionId: connector.sectionId })
+    this.emit({ scope: 'connector', id, boardId: connector.boardId })
   }
 
-  // Bulk-replaces every item and connector belonging to a section with the
+  // Bulk-replaces every item and connector belonging to a board with the
   // given lists — the primitive undo/redo is built on (restoring a prior
   // snapshot wholesale rather than inverting each mutation individually).
-  replaceSectionItems(sectionId: string, items: Item[], connectors: Connector[]): void {
+  replaceBoardItems(boardId: string, items: Item[], connectors: Connector[]): void {
     this.board.items = [
-      ...this.board.items.filter((i) => i.sectionId !== sectionId),
+      ...this.board.items.filter((i) => i.boardId !== boardId),
       ...items
     ]
     this.board.connectors = [
-      ...this.board.connectors.filter((c) => c.sectionId !== sectionId),
+      ...this.board.connectors.filter((c) => c.boardId !== boardId),
       ...connectors
     ]
     this.scheduleBoardWrite()
-    this.emit({ scope: 'item', id: sectionId, sectionId })
+    this.emit({ scope: 'item', id: boardId, boardId })
   }
 
   // ---- settings mutations ----
@@ -551,16 +551,16 @@ class BoardStore {
 
   handleAction(action: string, payload: any): unknown {
     switch (action) {
-      case 'sections:create':
-        return this.createSection(payload.name)
-      case 'sections:rename':
-        this.renameSection(payload.id, payload.name)
+      case 'boards:create':
+        return this.createBoard(payload.name)
+      case 'boards:rename':
+        this.renameBoard(payload.id, payload.name)
         return undefined
-      case 'sections:delete':
-        this.deleteSection(payload.id)
+      case 'boards:delete':
+        this.deleteBoard(payload.id)
         return undefined
-      case 'sections:list':
-        return this.listSections()
+      case 'boards:list':
+        return this.listBoards()
       case 'items:create':
         return this.createItem(payload)
       case 'items:update':
@@ -577,8 +577,8 @@ class BoardStore {
       case 'connectors:delete':
         this.deleteConnector(payload.id)
         return undefined
-      case 'items:replaceSectionItems':
-        this.replaceSectionItems(payload.sectionId, payload.items, payload.connectors)
+      case 'items:replaceBoardItems':
+        this.replaceBoardItems(payload.boardId, payload.items, payload.connectors)
         return undefined
       case 'data:getFullState':
         return this.getFullState()

@@ -8,3 +8,4 @@ dist-electron
 .env
 .env.local
 resources/.icon-build/
+.claude/

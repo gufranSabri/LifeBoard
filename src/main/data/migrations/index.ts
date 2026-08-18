@@ -13,16 +13,53 @@ const renameHomeToHomeBoard: Migration = (doc) => ({
     : doc?.sections
 })
 
+// 003: "Section" was renamed to "Board" throughout, including the persisted
+// field names. Renames, in place:
+//   sections[]            → boards[]
+//   <item>.sectionId      → boardId          (also on connectors)
+//   <item>.linkedSectionId→ linkedBoardId
+//   <item>.type 'section' → 'board'
+//
+// Each field is only written when the old key is actually present, and the
+// old key is deleted afterwards, so running this on an already-migrated
+// document is a no-op rather than clobbering good data with undefined.
+const renameSectionToBoard: Migration = (doc) => {
+  const renameKey = (obj: any, from: string, to: string): any => {
+    if (!obj || typeof obj !== 'object' || !(from in obj)) return obj
+    const { [from]: value, ...rest } = obj
+    return { ...rest, [to]: value }
+  }
+
+  const migrateItem = (item: any): any => {
+    if (!item || typeof item !== 'object') return item
+    let next = renameKey(item, 'sectionId', 'boardId')
+    next = renameKey(next, 'linkedSectionId', 'linkedBoardId')
+    if (next.type === 'section') next = { ...next, type: 'board' }
+    return next
+  }
+
+  const next: any = { ...doc }
+  if (Array.isArray(doc?.sections)) {
+    next.boards = doc.sections
+    delete next.sections
+  }
+  if (Array.isArray(doc?.items)) next.items = doc.items.map(migrateItem)
+  if (Array.isArray(doc?.connectors)) {
+    next.connectors = doc.connectors.map((c: any) => renameKey(c, 'sectionId', 'boardId'))
+  }
+  return next
+}
+
 // Index N migrates a v(N) document to v(N+1), so index 0 is unused here:
 // there has never been a v0 board on disk (the first schema shipped as v1).
 const noop: Migration = (doc) => doc
 
-export const BOARD_MIGRATIONS: Migration[] = [noop, renameHomeToHomeBoard]
+export const BOARD_MIGRATIONS: Migration[] = [noop, renameHomeToHomeBoard, renameSectionToBoard]
 
-// Settings share CURRENT_SCHEMA_VERSION with the board, so the v1→v2 bump
-// applies here too — but nothing about settings changed structurally
+// Settings share CURRENT_SCHEMA_VERSION with the board, so its version bumps
+// apply here too — but nothing about settings changed structurally in either
 // (`userName` is a new field with a zod default, which needs no migration).
-export const SETTINGS_MIGRATIONS: Migration[] = [noop, noop]
+export const SETTINGS_MIGRATIONS: Migration[] = [noop, noop, noop]
 
 export function runMigrations(doc: any, migrations: Migration[], targetVersion: number): any {
   let current = doc

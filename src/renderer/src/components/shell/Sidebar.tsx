@@ -11,11 +11,11 @@ import { useBoardStore } from '@renderer/state/boardStore'
 import { CanvasElementList } from './CanvasElementList'
 import styles from './Sidebar.module.css'
 
-// Home navigation, plus a "Canvas" section listing every element on the
+// Home navigation, plus a "Canvas" board listing every element on the
 // CURRENTLY ACTIVE tab's canvas (updates as tabs switch) — replaces the old
-// "Sections" list. Sections themselves are created only via the canvas's
-// Section tool and navigated to by clicking their canvas pill or a
-// "section" entry in this same Canvas list; there is no section list here
+// "Boards" list. Boards themselves are created only via the canvas's
+// Board tool and navigated to by clicking their canvas pill or a
+// "board" entry in this same Canvas list; there is no board list here
 // anymore.
 export function Sidebar(): JSX.Element {
   const sidebarOpen = useUiStore((s) => s.sidebarOpen)
@@ -24,8 +24,8 @@ export function Sidebar(): JSX.Element {
   const activeTabId = useUiStore((s) => s.activeTabId)
   const collapseAllElements = useUiStore((s) => s.collapseAllElements)
 
-  const sections = useBoardStore((s) => s.sections)
-  const home = sections.find((s) => s.isHome)
+  const boards = useBoardStore((s) => s.boards)
+  const home = boards.find((s) => s.isHome)
 
   if (!sidebarOpen) {
     return (
@@ -77,14 +77,14 @@ export function Sidebar(): JSX.Element {
         )}
       </nav>
 
-      <div className={styles.sectionGroup}>
-        <div className={styles.sectionGroupHeader}>
-          <div className={styles.sectionGroupLabel}>
+      <div className={styles.group}>
+        <div className={styles.groupHeader}>
+          <div className={styles.groupLabel}>
             <LayoutGrid size={13} />
             <span>Canvas</span>
           </div>
           <button
-            className={styles.sectionGroupAction}
+            className={styles.groupAction}
             onClick={collapseAllElements}
             aria-label="Collapse all groups"
             title="Collapse all groups"
@@ -93,9 +93,9 @@ export function Sidebar(): JSX.Element {
           </button>
         </div>
         {activeTabId ? (
-          <CanvasElementList sectionId={activeTabId} />
+          <CanvasElementList boardId={activeTabId} />
         ) : (
-          <div className={styles.emptySections}>Open a tab to see its elements</div>
+          <div className={styles.emptyBoards}>Open a tab to see its elements</div>
         )}
       </div>
     </aside>

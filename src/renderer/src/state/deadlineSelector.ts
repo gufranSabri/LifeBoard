@@ -1,6 +1,6 @@
-import type { DeadlineRef, Item, Section, TodoNode } from './boardStore'
+import type { DeadlineRef, Item, Board, TodoNode } from './boardStore'
 
-// Derives the board-wide deadline list from items + sections, rather than
+// Derives the board-wide deadline list from items + boards, rather than
 // keeping a separate cached copy fetched over IPC.
 //
 // The cached approach is what let the Dashboard, Calendar and Alerts panel go
@@ -17,8 +17,8 @@ function walk(
   nodes: TodoNode[],
   itemId: string,
   itemName: string,
-  sectionId: string,
-  sectionName: string,
+  boardId: string,
+  boardName: string,
   out: DeadlineRef[]
 ): void {
   for (const node of nodes) {
@@ -28,8 +28,8 @@ function walk(
         date: node.deadline.date,
         itemId,
         itemName,
-        sectionId,
-        sectionName,
+        boardId,
+        boardName,
         nodeId: node.id,
         nodeText: node.text,
         done: node.done,
@@ -37,13 +37,13 @@ function walk(
       })
     }
     if (node.children.length > 0) {
-      walk(node.children, itemId, itemName, sectionId, sectionName, out)
+      walk(node.children, itemId, itemName, boardId, boardName, out)
     }
   }
 }
 
-export function selectDeadlines(items: Item[], sections: Section[]): DeadlineRef[] {
-  const sectionsById = new Map(sections.map((s) => [s.id, s]))
+export function selectDeadlines(items: Item[], boards: Board[]): DeadlineRef[] {
+  const boardsById = new Map(boards.map((s) => [s.id, s]))
   const refs: DeadlineRef[] = []
 
   for (const item of items) {
@@ -52,8 +52,8 @@ export function selectDeadlines(items: Item[], sections: Section[]): DeadlineRef
       item.children,
       item.id,
       item.name,
-      item.sectionId,
-      sectionsById.get(item.sectionId)?.name ?? 'Unknown',
+      item.boardId,
+      boardsById.get(item.boardId)?.name ?? 'Unknown',
       refs
     )
   }

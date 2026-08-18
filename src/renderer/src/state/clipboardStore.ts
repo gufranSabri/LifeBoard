@@ -17,12 +17,12 @@ import type { Item } from './boardStore'
 
 export interface ClipboardEntry {
   // Full item records, minus the identity/bookkeeping fields that must be
-  // regenerated on paste (id, sectionId, timestamps).
+  // regenerated on paste (id, boardId, timestamps).
   items: Item[]
-  // Where the copy came from, used to offset a same-section paste so the
+  // Where the copy came from, used to offset a same-board paste so the
   // duplicate doesn't land exactly on top of the original.
-  sourceSectionId: string
-  // Cut removes the originals, so a same-section paste has nothing to
+  sourceBoardId: string
+  // Cut removes the originals, so a same-board paste has nothing to
   // overlap and should land exactly where the items were — offsetting it
   // would make a cut/paste round-trip drift across the canvas.
   wasCut: boolean
@@ -34,7 +34,7 @@ interface ClipboardState {
   // cascade instead of stacking on one spot.
   pasteCount: number
 
-  copy: (items: Item[], sourceSectionId: string, wasCut?: boolean) => void
+  copy: (items: Item[], sourceBoardId: string, wasCut?: boolean) => void
   /** Bumps and returns the paste index for cascade offsetting. */
   nextPasteIndex: () => number
   clear: () => void
@@ -44,12 +44,12 @@ export const useClipboardStore = create<ClipboardState>((set, get) => ({
   entry: null,
   pasteCount: 0,
 
-  copy: (items, sourceSectionId, wasCut = false) =>
+  copy: (items, sourceBoardId, wasCut = false) =>
     set({
       // Deep-cloned at copy time so later edits to the originals (or the
       // deletion a cut performs immediately after) can't mutate what's on
       // the clipboard.
-      entry: { items: structuredClone(items), sourceSectionId, wasCut },
+      entry: { items: structuredClone(items), sourceBoardId, wasCut },
       pasteCount: 0
     }),
 

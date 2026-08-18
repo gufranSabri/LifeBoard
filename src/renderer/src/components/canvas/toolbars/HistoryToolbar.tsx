@@ -1,25 +1,25 @@
 import { Undo2, Redo2 } from 'lucide-react'
 import { useHistoryStore } from '@renderer/state/historyStore'
-import { useSectionHistory } from '@renderer/hooks/useSectionHistory'
+import { useBoardHistory } from '@renderer/hooks/useBoardHistory'
 import styles from './Toolbar.module.css'
 
 interface Props {
-  sectionId: string
+  boardId: string
 }
 
-export function HistoryToolbar({ sectionId }: Props): JSX.Element {
-  const { undo, redo } = useSectionHistory()
+export function HistoryToolbar({ boardId }: Props): JSX.Element {
+  const { undo, redo } = useBoardHistory()
   // Subscribe directly so the buttons re-render as the stacks change —
   // canUndo/canRedo are plain reads, not reactive on their own.
-  const canUndo = useHistoryStore((s) => (s.bySection[sectionId]?.undoStack.length ?? 0) > 0)
-  const canRedo = useHistoryStore((s) => (s.bySection[sectionId]?.redoStack.length ?? 0) > 0)
+  const canUndo = useHistoryStore((s) => (s.byBoard[boardId]?.undoStack.length ?? 0) > 0)
+  const canRedo = useHistoryStore((s) => (s.byBoard[boardId]?.redoStack.length ?? 0) > 0)
 
   return (
     <div className={`${styles.toolbar} ${styles.toolbarHorizontal}`}>
       <button
         className={styles.toolButton}
         disabled={!canUndo}
-        onClick={() => undo(sectionId)}
+        onClick={() => undo(boardId)}
         title="Undo"
         aria-label="Undo"
       >
@@ -28,7 +28,7 @@ export function HistoryToolbar({ sectionId }: Props): JSX.Element {
       <button
         className={styles.toolButton}
         disabled={!canRedo}
-        onClick={() => redo(sectionId)}
+        onClick={() => redo(boardId)}
         title="Redo"
         aria-label="Redo"
       >

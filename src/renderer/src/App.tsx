@@ -11,7 +11,7 @@ import styles from './App.module.css'
 export function App(): JSX.Element {
   const loaded = useBoardStore((s) => s.loaded)
   const load = useBoardStore((s) => s.load)
-  const sections = useBoardStore((s) => s.sections)
+  const boards = useBoardStore((s) => s.boards)
   const openTab = useUiStore((s) => s.openTab)
   const pruneTabs = useUiStore((s) => s.pruneTabs)
   const activePanel = useUiStore((s) => s.activePanel)
@@ -27,25 +27,25 @@ export function App(): JSX.Element {
   // Open the Dashboard on launch, with HomeBoard behind it — the dashboard is
   // the "start here" view, so it's the tab that ends up active.
   //
-  // Guarded to fire exactly once. This effect also depends on `sections`,
-  // which changes whenever a section is created or renamed — without the
+  // Guarded to fire exactly once. This effect also depends on `boards`,
+  // which changes whenever a board is created or renamed — without the
   // latch it re-ran on every such change and yanked the user to the Dashboard
-  // mid-edit (adding a section on a canvas was the visible case).
+  // mid-edit (adding a board on a canvas was the visible case).
   const didOpenInitialTabs = useRef(false)
   useEffect(() => {
     if (!loaded || didOpenInitialTabs.current) return
     didOpenInitialTabs.current = true
-    const home = sections.find((s) => s.isHome)
+    const home = boards.find((s) => s.isHome)
     if (home) openTab(home.id)
     openTab(DASHBOARD_TAB_ID)
-  }, [loaded, sections, openTab])
+  }, [loaded, boards, openTab])
 
-  // Close any open tab whose section no longer exists (e.g. its canvas link
-  // pill was deleted, cascading into the Section itself being removed).
+  // Close any open tab whose board no longer exists (e.g. its canvas link
+  // pill was deleted, cascading into the Board itself being removed).
   useEffect(() => {
     if (!loaded) return
-    pruneTabs(new Set(sections.map((s) => s.id)))
-  }, [loaded, sections, pruneTabs])
+    pruneTabs(new Set(boards.map((s) => s.id)))
+  }, [loaded, boards, pruneTabs])
 
   if (!loaded) {
     return <div className={styles.loading}>Loading LifeBoard…</div>

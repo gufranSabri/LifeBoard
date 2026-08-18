@@ -21,9 +21,9 @@ import styles from './CalendarView.module.css'
 const PRIORITY_DOT_LIMIT = 3
 
 // Board-wide deadline calendar — every deadline from every to-do item in
-// every section, plotted on the day it falls. Clicking a day opens a
+// every board, plotted on the day it falls. Clicking a day opens a
 // popover listing that day's deadlines; clicking one switches to (or
-// opens) that item's section tab and focuses/selects it on canvas.
+// opens) that item's board tab and focuses/selects it on canvas.
 export function CalendarView(): JSX.Element {
   // Derived from items, so canvas edits show up here immediately.
   const deadlines = useDeadlines()
@@ -48,7 +48,7 @@ export function CalendarView(): JSX.Element {
   }
 
   function jumpTo(ref: DeadlineRef): void {
-    openTab(ref.sectionId)
+    openTab(ref.boardId)
     requestFocusItem(ref.itemId)
     setOpenDay(null)
   }

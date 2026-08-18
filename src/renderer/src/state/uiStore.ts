@@ -3,16 +3,16 @@ import { create } from 'zustand'
 export type PanelKind = 'notifications' | 'chat' | 'settings' | null
 
 // A pseudo-tab id for the Calendar — lives in the same openTabs/TabBar
-// system as section tabs (open/close/switch identically) but isn't backed
-// by a Section record, so it's exempted from pruneTabs' section-existence
+// system as board tabs (open/close/switch identically) but isn't backed
+// by a Board record, so it's exempted from pruneTabs' board-existence
 // check and MainBody renders it specially (CalendarView, not CanvasView).
 export const CALENDAR_TAB_ID = '__calendar__'
 
-// Same pseudo-tab arrangement as the Calendar: not backed by a Section, so
+// Same pseudo-tab arrangement as the Calendar: not backed by a Board, so
 // it's exempt from pruneTabs and rendered specially by MainBody.
 export const DASHBOARD_TAB_ID = '__dashboard__'
 
-// Pseudo-tabs are the tabs with no Section record behind them.
+// Pseudo-tabs are the tabs with no Board record behind them.
 export const PSEUDO_TAB_IDS: readonly string[] = [CALENDAR_TAB_ID, DASHBOARD_TAB_ID]
 
 // What clicking the canvas currently does:
@@ -21,7 +21,7 @@ export const PSEUDO_TAB_IDS: readonly string[] = [CALENDAR_TAB_ID, DASHBOARD_TAB
 //  - { kind: 'connector', style }: connector draw mode — click a source
 //    item, then a target item, to create a connector of that style
 export type ArmedTool =
-  | { kind: 'item'; itemType: 'text' | 'postit' | 'todo' | 'section' }
+  | { kind: 'item'; itemType: 'text' | 'postit' | 'todo' | 'board' }
   | { kind: 'connector'; style: 'straight' | 'elbow' | 'curved' }
   | null
 
@@ -58,13 +58,13 @@ interface UiState {
   focusRequest: { itemId: string; token: number } | null
 
   toggleSidebar: () => void
-  openTab: (sectionId: string) => void
-  closeTab: (sectionId: string) => void
-  setActiveTab: (sectionId: string) => void
-  /** Drops any open tab whose section id isn't in the given still-valid set
-   * — call whenever the board's section list changes, so a deleted
-   * section's tab doesn't linger as a dead reference. */
-  pruneTabs: (validSectionIds: Set<string>) => void
+  openTab: (boardId: string) => void
+  closeTab: (boardId: string) => void
+  setActiveTab: (boardId: string) => void
+  /** Drops any open tab whose board id isn't in the given still-valid set
+   * — call whenever the board's board list changes, so a deleted
+   * board's tab doesn't linger as a dead reference. */
+  pruneTabs: (validBoardIds: Set<string>) => void
   collapseAllSignal: number
   collapseAllElements: () => void
   togglePanel: (panel: Exclude<PanelKind, null>) => void
@@ -101,27 +101,27 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
 
-  openTab: (sectionId) => {
+  openTab: (boardId) => {
     const { openTabs } = get()
-    const nextTabs = openTabs.includes(sectionId) ? openTabs : [...openTabs, sectionId]
-    set({ openTabs: nextTabs, activeTabId: sectionId })
+    const nextTabs = openTabs.includes(boardId) ? openTabs : [...openTabs, boardId]
+    set({ openTabs: nextTabs, activeTabId: boardId })
   },
 
-  closeTab: (sectionId) => {
+  closeTab: (boardId) => {
     const { openTabs, activeTabId } = get()
-    const nextTabs = openTabs.filter((id) => id !== sectionId)
+    const nextTabs = openTabs.filter((id) => id !== boardId)
     let nextActive = activeTabId
-    if (activeTabId === sectionId) {
+    if (activeTabId === boardId) {
       nextActive = nextTabs.length > 0 ? (nextTabs[nextTabs.length - 1] ?? null) : null
     }
     set({ openTabs: nextTabs, activeTabId: nextActive ?? null })
   },
 
-  setActiveTab: (sectionId) => set({ activeTabId: sectionId }),
+  setActiveTab: (boardId) => set({ activeTabId: boardId }),
 
-  pruneTabs: (validSectionIds) => {
+  pruneTabs: (validBoardIds) => {
     const { openTabs, activeTabId } = get()
-    const keep = (id: string): boolean => PSEUDO_TAB_IDS.includes(id) || validSectionIds.has(id)
+    const keep = (id: string): boolean => PSEUDO_TAB_IDS.includes(id) || validBoardIds.has(id)
     const nextTabs = openTabs.filter(keep)
     if (nextTabs.length === openTabs.length) return // nothing to prune
     const nextActive =

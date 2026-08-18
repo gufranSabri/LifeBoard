@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PostItItem, PostItColor } from '@renderer/state/boardStore'
 import { useBoardStore } from '@renderer/state/boardStore'
 import { useUiStore } from '@renderer/state/uiStore'
-import { useSectionHistory } from '@renderer/hooks/useSectionHistory'
+import { useBoardHistory } from '@renderer/hooks/useBoardHistory'
 import type { OverlayRect } from '@renderer/hooks/useStageOverlayRect'
 import styles from './PostItOverlay.module.css'
 
@@ -26,7 +26,7 @@ const COLOR_SWATCHES: { color: PostItColor; hex: string; label: string }[] = [
 // on-canvas name label.
 export function PostItOverlay({ item, rect }: Props): JSX.Element {
   const updateItem = useBoardStore((s) => s.updateItem)
-  const { commit } = useSectionHistory()
+  const { commit } = useBoardHistory()
   const selectedItemId = useUiStore((s) => s.selectedItemId)
   const editingItemId = useUiStore((s) => s.editingItemId)
   const stopEditing = useUiStore((s) => s.stopEditing)
@@ -43,7 +43,7 @@ export function PostItOverlay({ item, rect }: Props): JSX.Element {
 
   function commitText(): void {
     stopEditing()
-    if (draft !== item.text) commit(item.sectionId, () => updateItem(item.id, { text: draft }))
+    if (draft !== item.text) commit(item.boardId, () => updateItem(item.id, { text: draft }))
   }
 
   return (
@@ -67,7 +67,7 @@ export function PostItOverlay({ item, rect }: Props): JSX.Element {
               title={s.label}
               aria-label={s.label}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => commit(item.sectionId, () => updateItem(item.id, { color: s.color }))}
+              onClick={() => commit(item.boardId, () => updateItem(item.id, { color: s.color }))}
             />
           ))}
         </div>

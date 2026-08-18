@@ -380,6 +380,43 @@
   white-space: nowrap;
 }
 
+/* Board filter, sitting between the day meta and the list. Kept on its own
+   row rather than in the header, which already carries the day navigation. */
+.boardFilter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--lb-border-subtle);
+}
+
+.boardFilterIcon {
+  flex-shrink: 0;
+  color: var(--lb-text-disabled);
+}
+
+.boardSelect {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  background: var(--lb-bg-input);
+  border: 1px solid var(--lb-border-subtle);
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-primary);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.boardSelect:hover {
+  border-color: var(--lb-border-strong);
+}
+
+.boardSelect:focus {
+  border-color: var(--lb-accent);
+}
+
 .todoList {
   display: flex;
   flex-direction: column;

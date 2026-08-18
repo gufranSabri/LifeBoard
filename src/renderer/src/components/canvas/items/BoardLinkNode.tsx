@@ -3,14 +3,14 @@ import { Circle, Group, Text } from 'react-konva'
 import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import { BaseObject } from '../primitives/BaseObject'
-import type { SectionActivityStatus, SectionLinkItem, Section } from '@renderer/state/boardStore'
+import type { BoardActivityStatus, BoardLinkItem, Board } from '@renderer/state/boardStore'
 import { useBoardStore } from '@renderer/state/boardStore'
 import { useUiStore } from '@renderer/state/uiStore'
-import { useSectionHistory } from '@renderer/hooks/useSectionHistory'
+import { useBoardHistory } from '@renderer/hooks/useBoardHistory'
 
 interface Props {
-  item: SectionLinkItem
-  section: Section | undefined
+  item: BoardLinkItem
+  board: Board | undefined
   /** Called on every pill click (not drag) — connector-mode source/target
    * picking happens here, same as any other item. */
   onClick: (additive: boolean) => void
@@ -27,29 +27,30 @@ const STATUS_DOT_RADIUS = 5
 const GO_BUTTON_GAP = 8
 const GO_BUTTON_RADIUS = 10
 
-const STATUS_COLORS: Record<SectionActivityStatus, string> = {
+const STATUS_COLORS: Record<BoardActivityStatus, string> = {
   red: '#f14c4c',
   yellow: '#cca700',
   green: '#89d185'
 }
 
-const STATUS_CYCLE: SectionActivityStatus[] = ['red', 'yellow', 'green']
+const STATUS_CYCLE: BoardActivityStatus[] = ['red', 'yellow', 'green']
 
-// A small pill/chip linking to a Section. Clicking the pill body only
+// A small pill/chip linking to a Board. Clicking the pill body only
 // selects it (so it can be deleted, connected to with a line, etc.) — it no
 // longer opens the linked tab. A separate circular "Go" button beside the
-// pill does that instead. Renaming is isolated entirely to the sidebar's
-// Canvas element list now; there's no on-canvas rename affordance. The pill
+// pill does that instead. Renaming lives in the sidebar's Canvas element
+// list (its pencil button renames the linked Board record); there is no
+// on-canvas rename affordance. The pill
 // also carries an activity-status dot on its left, cycling red/yellow/green
 // on click. Not resizable (auto-width, sized to fit its own label) and not
-// a container; sections and their canvas link pills are the same
+// a container; boards and their canvas link pills are the same
 // underlying concept with two entry points (sidebar list, or a pill placed
-// on some other section's canvas).
-export function SectionLinkNode({ item, section, onClick, onGroupDragEnd }: Props): JSX.Element {
+// on some other board's canvas).
+export function BoardLinkNode({ item, board, onClick, onGroupDragEnd }: Props): JSX.Element {
   const moveItem = useBoardStore((s) => s.moveItem)
   const resizeItem = useBoardStore((s) => s.resizeItem)
   const updateItem = useBoardStore((s) => s.updateItem)
-  const { commit } = useSectionHistory()
+  const { commit } = useBoardHistory()
   // Selection is a SET now (shift-click / marquee), so membership —
   // not equality with the single focused id — decides the highlight.
   const selectedItemIds = useUiStore((s) => s.selectedItemIds)
@@ -59,7 +60,7 @@ export function SectionLinkNode({ item, section, onClick, onGroupDragEnd }: Prop
   const didDrag = useRef(false)
   const textRef = useRef<Konva.Text>(null)
 
-  const name = section?.name ?? '(deleted board)'
+  const name = board?.name ?? '(deleted board)'
 
   // Auto-fit width to the label: measure the text with Konva's own text
   // measurement (matches exactly what renders, unlike DOM canvas
@@ -86,12 +87,12 @@ export function SectionLinkNode({ item, section, onClick, onGroupDragEnd }: Prop
     e.cancelBubble = true // don't also trigger the pill's own onClick
     const idx = STATUS_CYCLE.indexOf(item.activityStatus)
     const next = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length]!
-    commit(item.sectionId, () => updateItem(item.id, { activityStatus: next }))
+    commit(item.boardId, () => updateItem(item.id, { activityStatus: next }))
   }
 
   function handleGoButtonClick(e: KonvaEventObject<MouseEvent>): void {
     e.cancelBubble = true // don't also trigger the pill's own onClick
-    openTab(item.linkedSectionId)
+    openTab(item.linkedBoardId)
   }
 
   return (
@@ -115,7 +116,7 @@ export function SectionLinkNode({ item, section, onClick, onGroupDragEnd }: Prop
         }}
         onDragEnd={(x, y, dx, dy) => {
           didDrag.current = true
-          commit(item.sectionId, () => {
+          commit(item.boardId, () => {
             void moveItem(item.id, x, y)
             onGroupDragEnd?.(dx, dy)
           })

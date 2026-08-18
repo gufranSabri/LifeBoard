@@ -6,30 +6,30 @@ import { TextItemNode } from './items/TextItemNode'
 import { TextItemOverlay } from './overlays/TextItemOverlay'
 import { PostItNode } from './items/PostItNode'
 import { PostItOverlay } from './overlays/PostItOverlay'
-import { SectionLinkNode } from './items/SectionLinkNode'
+import { BoardLinkNode } from './items/BoardLinkNode'
 import { TodoListNode } from './items/TodoListNode'
 import { TodoListOverlay } from './overlays/TodoListOverlay'
 import { LineShape } from './primitives/LineShape'
 import { useBoardStore } from '@renderer/state/boardStore'
 import { useUiStore } from '@renderer/state/uiStore'
-import { useSectionHistory } from '@renderer/hooks/useSectionHistory'
+import { useBoardHistory } from '@renderer/hooks/useBoardHistory'
 import { computeOverlayRect, type Viewport } from '@renderer/hooks/useStageOverlayRect'
 import type { MarqueeRect } from '@renderer/hooks/useCanvasPanZoom'
 import { useCopyPasteShortcut } from '@renderer/hooks/useCopyPasteShortcut'
 import styles from './CanvasView.module.css'
 
 interface Props {
-  sectionId: string
+  boardId: string
   isActive?: boolean
 }
 
-export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
+export function CanvasView({ boardId, isActive = true }: Props): JSX.Element {
   const items = useBoardStore((s) => s.items)
-  const sections = useBoardStore((s) => s.sections)
+  const boards = useBoardStore((s) => s.boards)
   const connectors = useBoardStore((s) => s.connectors)
   const createItem = useBoardStore((s) => s.createItem)
   const createConnector = useBoardStore((s) => s.createConnector)
-  const { commit } = useSectionHistory()
+  const { commit } = useBoardHistory()
 
   const armedTool = useUiStore((s) => s.armedTool)
   const setArmedTool = useUiStore((s) => s.setArmedTool)
@@ -44,7 +44,7 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
   const focusRequest = useUiStore((s) => s.focusRequest)
   const moveItem = useBoardStore((s) => s.moveItem)
 
-  useCopyPasteShortcut(sectionId, isActive)
+  useCopyPasteShortcut(boardId, isActive)
 
   // Set when a marquee drag finishes, consumed by the stage-click handler.
   const suppressNextCanvasClick = useRef(false)
@@ -52,11 +52,11 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
   const handleViewportChange = useCallback((next: Viewport) => setViewport(next), [])
   const stageRef = useRef<CanvasStageHandle>(null)
 
-  const sectionItems = items.filter((i) => i.sectionId === sectionId)
-  const sectionConnectors = connectors.filter((c) => c.sectionId === sectionId)
-  const textItems = sectionItems.filter((i) => i.type === 'text')
-  const postItItems = sectionItems.filter((i) => i.type === 'postit')
-  const todoItems = sectionItems.filter((i) => i.type === 'todo')
+  const boardItems = items.filter((i) => i.boardId === boardId)
+  const boardConnectors = connectors.filter((c) => c.boardId === boardId)
+  const textItems = boardItems.filter((i) => i.type === 'text')
+  const postItItems = boardItems.filter((i) => i.type === 'postit')
+  const todoItems = boardItems.filter((i) => i.type === 'todo')
 
   function handleCanvasClick(point: { x: number; y: number }): void {
     // A marquee drag ends with Konva firing a stage click, which would run
@@ -71,8 +71,8 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
         armedTool.itemType === 'text'
           ? { content: { type: 'doc', content: [{ type: 'paragraph' }] } }
           : {}
-      commit(sectionId, () =>
-        createItem({ sectionId, type: armedTool.itemType, x: point.x, y: point.y, ...extra })
+      commit(boardId, () =>
+        createItem({ boardId, type: armedTool.itemType, x: point.x, y: point.y, ...extra })
       )
       setArmedTool(null)
       return
@@ -84,14 +84,14 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
   }
 
   // Returns true if the click was consumed as a connector source/target pick
-  // (so the item's own click behavior — e.g. a section pill opening its
+  // (so the item's own click behavior — e.g. a board pill opening its
   // tab — should NOT also happen for that same click).
   function handleItemClick(itemId: string, additive = false): boolean {
     if (armedTool?.kind === 'connector') {
       if (!connectorSourceId) {
         setConnectorSource(itemId)
       } else if (connectorSourceId !== itemId) {
-        commit(sectionId, () => createConnector(sectionId, connectorSourceId, itemId, armedTool.style))
+        commit(boardId, () => createConnector(boardId, connectorSourceId, itemId, armedTool.style))
         setArmedTool(null)
       }
       return true
@@ -113,7 +113,7 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
     // Swallow the click Konva emits at the end of this drag.
     suppressNextCanvasClick.current = true
 
-    const hits = sectionItems
+    const hits = boardItems
       .filter(
         (i) =>
           i.x < rect.x + rect.w && i.x + i.w > rect.x && i.y < rect.y + rect.h && i.y + i.h > rect.y
@@ -147,10 +147,10 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
 
   // "Jump to this element" (sidebar Canvas list click): pan the viewport to
   // center on the requested item and select it, but only if that item
-  // actually lives in this section's canvas.
+  // actually lives in this board's canvas.
   useEffect(() => {
     if (!focusRequest) return
-    const target = sectionItems.find((i) => i.id === focusRequest.itemId)
+    const target = boardItems.find((i) => i.id === focusRequest.itemId)
     if (!target) return
     stageRef.current?.panToRect(target)
     selectItem(target.id)
@@ -166,7 +166,7 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
         onMarqueeEnd={handleMarqueeEnd}
         onViewportChange={handleViewportChange}
       >
-        {sectionConnectors.map((connector) => (
+        {boardConnectors.map((connector) => (
           <LineShape
             key={connector.id}
             from={{ objectId: connector.fromItemId }}
@@ -177,7 +177,7 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
           />
         ))}
 
-        {sectionItems.map((item) => {
+        {boardItems.map((item) => {
           const onClick = (additive: boolean): boolean => handleItemClick(item.id, additive)
           const onGroupDragEnd = (dx: number, dy: number): void =>
             handleGroupDragEnd(item.id, dx, dy)
@@ -205,12 +205,12 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
               // overlay's red bar, so the group-move is wired on
               // TodoListOverlay instead.
               return <TodoListNode key={item.id} item={item} onClick={onClick} />
-            case 'section':
+            case 'board':
               return (
-                <SectionLinkNode
+                <BoardLinkNode
                   key={item.id}
                   item={item}
-                  section={sections.find((s) => s.id === item.linkedSectionId)}
+                  board={boards.find((s) => s.id === item.linkedBoardId)}
                   onClick={onClick}
                   onGroupDragEnd={onGroupDragEnd}
                 />
@@ -255,7 +255,7 @@ export function CanvasView({ sectionId, isActive = true }: Props): JSX.Element {
           })}
       </div>
 
-      <CanvasToolbars sectionId={sectionId} />
+      <CanvasToolbars boardId={boardId} />
 
       <div className={styles.bottomRight}>
         <ZoomToolbar

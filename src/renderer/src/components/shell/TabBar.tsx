@@ -8,7 +8,7 @@ export function TabBar(): JSX.Element {
   const activeTabId = useUiStore((s) => s.activeTabId)
   const setActiveTab = useUiStore((s) => s.setActiveTab)
   const closeTab = useUiStore((s) => s.closeTab)
-  const sections = useBoardStore((s) => s.sections)
+  const boards = useBoardStore((s) => s.boards)
 
   if (openTabs.length === 0) {
     return <div className={styles.tabBarEmpty} />
@@ -20,12 +20,12 @@ export function TabBar(): JSX.Element {
         const isActive = tabId === activeTabId
         const isCalendar = tabId === CALENDAR_TAB_ID
         const isDashboard = tabId === DASHBOARD_TAB_ID
-        const section = sections.find((s) => s.id === tabId)
+        const board = boards.find((s) => s.id === tabId)
         const label = isCalendar
           ? 'Calendar'
           : isDashboard
             ? 'Dashboard'
-            : (section?.name ?? tabId)
+            : (board?.name ?? tabId)
         return (
           <div
             key={tabId}

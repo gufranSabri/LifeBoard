@@ -25,37 +25,38 @@ import {
 import styles from './CanvasElementList.module.css'
 
 interface Props {
-  sectionId: string
+  boardId: string
 }
 
 const TYPE_ICON: Record<Item['type'], typeof StickyNote> = {
   postit: StickyNote,
   text: Type,
   todo: ListChecks,
-  section: FolderKanban
+  board: FolderKanban
 }
 
 const TYPE_LABEL: Record<Item['type'], string> = {
   postit: 'Post-it',
   text: 'Text',
   todo: 'To-do List',
-  section: 'Section'
+  board: 'Board'
 }
 
-// Lists every item on the CURRENTLY ACTIVE canvas tab's section — clicking
+// Lists every item on the CURRENTLY ACTIVE canvas tab's board — clicking
 // an entry pans the canvas to center on that item and selects it. Every
-// type except 'section' can be renamed inline here (a section-link pill's
-// display name IS its linked Section's name, edited only via the pill's own
-// edit button on the canvas — see SectionLinkNode).
+// type can be renamed inline here, including board pills: a pill has no
+// `name` of its own (its label IS the linked Board's name), so that case is
+// routed to renameBoard instead of updateItem — see commitEditing.
 //
 // Rows can also be dragged to reorder and to nest under one another, the
 // same gesture the to-do list uses. That nesting is purely an outline for
 // this list: it never moves or re-parents anything on the canvas.
-export function CanvasElementList({ sectionId }: Props): JSX.Element {
+export function CanvasElementList({ boardId }: Props): JSX.Element {
   const items = useBoardStore((s) => s.items)
-  const sections = useBoardStore((s) => s.sections)
+  const boards = useBoardStore((s) => s.boards)
   const updateItem = useBoardStore((s) => s.updateItem)
   const updateItems = useBoardStore((s) => s.updateItems)
+  const renameBoard = useBoardStore((s) => s.renameBoard)
   const requestFocusItem = useUiStore((s) => s.requestFocusItem)
   const selectItem = useUiStore((s) => s.selectItem)
   const selectedItemIds = useUiStore((s) => s.selectedItemIds)
@@ -84,12 +85,12 @@ export function CanvasElementList({ sectionId }: Props): JSX.Element {
   dropRef.current = drop
   const listRef = useRef<HTMLDivElement>(null)
 
-  const sectionItems = items.filter((i) => i.sectionId === sectionId)
-  const rows = buildElementRows(sectionItems, collapsedIds)
+  const boardItems = items.filter((i) => i.boardId === boardId)
+  const rows = buildElementRows(boardItems, collapsedIds)
 
   function displayName(item: Item): string {
-    if (item.type === 'section') {
-      return sections.find((s) => s.id === item.linkedSectionId)?.name ?? '(deleted section)'
+    if (item.type === 'board') {
+      return boards.find((s) => s.id === item.linkedBoardId)?.name ?? '(deleted board)'
     }
     return item.name
   }
@@ -102,7 +103,15 @@ export function CanvasElementList({ sectionId }: Props): JSX.Element {
   async function commitEditing(): Promise<void> {
     const trimmed = editingName.trim()
     if (editingId && trimmed) {
-      await updateItem(editingId, { name: trimmed })
+      const item = items.find((i) => i.id === editingId)
+      // A board pill has no `name` of its own — its label IS the linked
+      // Board's name, so renaming it has to update the Board record. Writing
+      // `name` onto the item instead would silently do nothing visible.
+      if (item?.type === 'board') {
+        await renameBoard(item.linkedBoardId, trimmed)
+      } else {
+        await updateItem(editingId, { name: trimmed })
+      }
     }
     setEditingId(null)
   }
@@ -145,7 +154,7 @@ export function CanvasElementList({ sectionId }: Props): JSX.Element {
       // The tree math runs against the rows an item may actually land
       // between (itself and its descendants excluded), so translate the gap
       // into that list's index space.
-      const candidates = droppableRows(rows, sectionItems, draggingId)
+      const candidates = droppableRows(rows, boardItems, draggingId)
       const excludedBefore = rows
         .slice(0, renderGap)
         .filter((r) => !candidates.some((c) => c.item.id === r.item.id)).length
@@ -153,7 +162,7 @@ export function CanvasElementList({ sectionId }: Props): JSX.Element {
 
       const target = resolveElementDrop(
         candidates,
-        sectionItems,
+        boardItems,
         draggingId,
         dropGap,
         pointerToElementDepth(localX)
@@ -165,7 +174,7 @@ export function CanvasElementList({ sectionId }: Props): JSX.Element {
       const pending = dropRef.current
       if (draggingId && pending) {
         const patches = reparentPatches(
-          sectionItems,
+          boardItems,
           draggingId,
           pending.target.parentId,
           pending.target.index
@@ -192,9 +201,9 @@ export function CanvasElementList({ sectionId }: Props): JSX.Element {
       window.removeEventListener('pointercancel', handleUp)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draggingId, items, sectionId, collapsedIds])
+  }, [draggingId, items, boardId, collapsedIds])
 
-  if (sectionItems.length === 0) {
+  if (boardItems.length === 0) {
     return <div className={styles.empty}>Nothing on this canvas yet</div>
   }
 
@@ -204,7 +213,6 @@ export function CanvasElementList({ sectionId }: Props): JSX.Element {
         const item = row.item
         const Icon = TYPE_ICON[item.type]
         const isEditing = editingId === item.id
-        const canRename = item.type !== 'section'
         const isSelected = selectedItemIds.includes(item.id)
 
         return (
@@ -273,16 +281,16 @@ export function CanvasElementList({ sectionId }: Props): JSX.Element {
                     <Icon size={13} className={styles.itemIcon} />
                     <span className={styles.itemName}>{displayName(item)}</span>
                   </button>
-                  {canRename && (
-                    <button
-                      className={styles.smallIconButton}
-                      onClick={() => startEditing(item)}
-                      aria-label="Rename"
-                      title="Rename"
-                    >
-                      <Pencil size={11} />
-                    </button>
-                  )}
+                  {/* Every type is renameable, boards included — for a board
+                      pill the edit is routed to the Board record. */}
+                  <button
+                    className={styles.smallIconButton}
+                    onClick={() => startEditing(item)}
+                    aria-label="Rename"
+                    title="Rename"
+                  >
+                    <Pencil size={11} />
+                  </button>
                 </>
               )}
             </div>

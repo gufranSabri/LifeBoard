@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export interface Section {
+export interface Board {
   id: string
   name: string
   isHome: boolean
@@ -10,7 +10,7 @@ export interface Section {
 
 interface BaseItem {
   id: string
-  sectionId: string
+  boardId: string
   x: number
   y: number
   w: number
@@ -43,12 +43,12 @@ export interface PostItItem extends BaseItem {
   color: PostItColor
 }
 
-export type SectionActivityStatus = 'red' | 'yellow' | 'green'
+export type BoardActivityStatus = 'red' | 'yellow' | 'green'
 
-export interface SectionLinkItem extends BaseItem {
-  type: 'section'
-  linkedSectionId: string
-  activityStatus: SectionActivityStatus
+export interface BoardLinkItem extends BaseItem {
+  type: 'board'
+  linkedBoardId: string
+  activityStatus: BoardActivityStatus
 }
 
 export type TodoRepeat = 'daily' | 'weekly' | 'monthly' | 'annually'
@@ -80,8 +80,8 @@ export interface DeadlineRef {
   date: string
   itemId: string
   itemName: string
-  sectionId: string
-  sectionName: string
+  boardId: string
+  boardName: string
   nodeId: string
   nodeText: string
   done: boolean
@@ -97,14 +97,14 @@ export interface ManifestoEntry {
   order: number
 }
 
-export type Item = TextItem | PostItItem | SectionLinkItem | TodoListItem
+export type Item = TextItem | PostItItem | BoardLinkItem | TodoListItem
 export type ItemType = Item['type']
 
 export type ConnectorStyle = 'straight' | 'elbow' | 'curved'
 
 export interface Connector {
   id: string
-  sectionId: string
+  boardId: string
   fromItemId: string
   toItemId: string
   style: ConnectorStyle
@@ -112,17 +112,17 @@ export interface Connector {
 
 interface BoardState {
   loaded: boolean
-  sections: Section[]
+  boards: Board[]
   items: Item[]
   connectors: Connector[]
 
   load: () => Promise<void>
 
-  createSection: (name: string) => Promise<Section>
-  renameSection: (id: string, name: string) => Promise<void>
-  deleteSection: (id: string) => Promise<void>
+  createBoard: (name: string) => Promise<Board>
+  renameBoard: (id: string, name: string) => Promise<void>
+  deleteBoard: (id: string) => Promise<void>
 
-  createItem: (input: Partial<Item> & { sectionId: string; type: ItemType }) => Promise<Item>
+  createItem: (input: Partial<Item> & { boardId: string; type: ItemType }) => Promise<Item>
   updateItem: (id: string, patch: Record<string, unknown>) => Promise<void>
   /** Applies several item patches as one logical edit — used by sidebar
    * grouping, where re-nesting one item also renumbers its new siblings. */
@@ -132,17 +132,17 @@ interface BoardState {
   deleteItem: (id: string) => Promise<void>
 
   createConnector: (
-    sectionId: string,
+    boardId: string,
     fromItemId: string,
     toItemId: string,
     style: ConnectorStyle
   ) => Promise<Connector>
   deleteConnector: (id: string) => Promise<void>
 
-  // Bulk-replaces a section's items+connectors — the primitive undo/redo is
-  // built on (see useSectionHistory).
-  restoreSectionSnapshot: (
-    sectionId: string,
+  // Bulk-replaces a board's items+connectors — the primitive undo/redo is
+  // built on (see useBoardHistory).
+  restoreBoardSnapshot: (
+    boardId: string,
     snapshot: { items: Item[]; connectors: Connector[] }
   ) => Promise<void>
 
@@ -162,7 +162,7 @@ interface BoardState {
 
 export const useBoardStore = create<BoardState>((set, get) => ({
   loaded: false,
-  sections: [],
+  boards: [],
   items: [],
   connectors: [],
   manifesto: [],
@@ -171,7 +171,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   load: async () => {
     const state = await window.lifeboard.data.getFullState()
     set({
-      sections: state.sections,
+      boards: state.boards,
       items: state.items,
       connectors: state.connectors,
       loaded: true
@@ -223,33 +223,33 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     await window.lifeboard.settings.update({ userName: trimmed })
   },
 
-  createSection: async (name) => {
-    const section = await window.lifeboard.sections.create(name)
-    set((s) => ({ sections: [...s.sections, section] }))
-    return section
+  createBoard: async (name) => {
+    const board = await window.lifeboard.boards.create(name)
+    set((s) => ({ boards: [...s.boards, board] }))
+    return board
   },
-  renameSection: async (id, name) => {
-    await window.lifeboard.sections.rename(id, name)
-    set((s) => ({ sections: s.sections.map((sec) => (sec.id === id ? { ...sec, name } : sec)) }))
+  renameBoard: async (id, name) => {
+    await window.lifeboard.boards.rename(id, name)
+    set((s) => ({ boards: s.boards.map((sec) => (sec.id === id ? { ...sec, name } : sec)) }))
   },
-  deleteSection: async (id) => {
-    await window.lifeboard.sections.delete(id)
+  deleteBoard: async (id) => {
+    await window.lifeboard.boards.delete(id)
     set((s) => ({
-      sections: s.sections.filter((sec) => sec.id !== id),
-      items: s.items.filter((i) => i.sectionId !== id),
-      connectors: s.connectors.filter((c) => c.sectionId !== id)
+      boards: s.boards.filter((sec) => sec.id !== id),
+      items: s.items.filter((i) => i.boardId !== id),
+      connectors: s.connectors.filter((c) => c.boardId !== id)
     }))
   },
 
   createItem: async (input) => {
     const item = await window.lifeboard.items.create(input)
     set((s) => ({ items: [...s.items, item] }))
-    // Creating a section-link pill may have auto-created its linked Section
-    // on the main side — pull the fresh section list so the sidebar picks
+    // Creating a board-link pill may have auto-created its linked Board
+    // on the main side — pull the fresh board list so the sidebar picks
     // it up immediately rather than waiting for some unrelated reload.
-    if (item.type === 'section') {
-      const sections = await window.lifeboard.sections.list()
-      set({ sections })
+    if (item.type === 'board') {
+      const boards = await window.lifeboard.boards.list()
+      set({ boards })
     }
     return item
   },
@@ -283,19 +283,19 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       items: s.items.filter((i) => i.id !== id),
       connectors: s.connectors.filter((c) => c.fromItemId !== id && c.toItemId !== id)
     }))
-    // Deleting a section-link pill cascades on the main side into deleting
-    // its whole linked Section (and that section's own items/connectors/
+    // Deleting a board-link pill cascades on the main side into deleting
+    // its whole linked Board (and that board's own items/connectors/
     // dangling pills elsewhere) — re-fetch full state rather than trying to
     // replicate that cascade locally, since it can touch data far outside
     // just this one item.
-    if (deleted?.type === 'section') {
+    if (deleted?.type === 'board') {
       await useBoardStore.getState().load()
     }
   },
 
-  createConnector: async (sectionId, fromItemId, toItemId, style) => {
+  createConnector: async (boardId, fromItemId, toItemId, style) => {
     const connector = await window.lifeboard.connectors.create({
-      sectionId,
+      boardId,
       fromItemId,
       toItemId,
       style
@@ -308,11 +308,11 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     set((s) => ({ connectors: s.connectors.filter((c) => c.id !== id) }))
   },
 
-  restoreSectionSnapshot: async (sectionId, snapshot) => {
-    await window.lifeboard.items.replaceSectionItems(sectionId, snapshot.items, snapshot.connectors)
+  restoreBoardSnapshot: async (boardId, snapshot) => {
+    await window.lifeboard.items.replaceBoardItems(boardId, snapshot.items, snapshot.connectors)
     set((s) => ({
-      items: [...s.items.filter((i) => i.sectionId !== sectionId), ...snapshot.items],
-      connectors: [...s.connectors.filter((c) => c.sectionId !== sectionId), ...snapshot.connectors]
+      items: [...s.items.filter((i) => i.boardId !== boardId), ...snapshot.items],
+      connectors: [...s.connectors.filter((c) => c.boardId !== boardId), ...snapshot.connectors]
     }))
   }
 }))

@@ -17,7 +17,7 @@ export interface ElementRow {
 // list renders, skipping anything under a collapsed parent.
 //
 // Items whose parentId points at something missing (deleted out from under
-// them, or belonging to another section) are treated as top-level rather
+// them, or belonging to another board) are treated as top-level rather
 // than dropped, so an inconsistency can never make items vanish from the
 // list — the one failure mode that would look like data loss.
 export function buildElementRows(

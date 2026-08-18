@@ -16,13 +16,13 @@
   gap: 14px;
 }
 
-.section {
+.board {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.sectionTitle {
+.groupTitle {
   display: flex;
   align-items: center;
   gap: 6px;

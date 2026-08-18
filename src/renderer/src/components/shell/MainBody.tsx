@@ -30,7 +30,7 @@ export function MainBody(): JSX.Element {
                 ) : tabId === CALENDAR_TAB_ID ? (
                   <CalendarView />
                 ) : (
-                  <CanvasView sectionId={tabId} isActive={isActive} />
+                  <CanvasView boardId={tabId} isActive={isActive} />
                 )}
               </div>
             )
@@ -45,7 +45,7 @@ function EmptyState(): JSX.Element {
   return (
     <div className={styles.emptyState}>
       <LayoutGrid size={36} strokeWidth={1.5} />
-      <p>Open a section from the sidebar to get started</p>
+      <p>Open a board from the sidebar to get started</p>
     </div>
   )
 }

@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react'
 import type { TodoListItem, TodoNode } from '@renderer/state/boardStore'
 import { useBoardStore } from '@renderer/state/boardStore'
 import { useUiStore } from '@renderer/state/uiStore'
-import { useSectionHistory } from '@renderer/hooks/useSectionHistory'
+import { useBoardHistory } from '@renderer/hooks/useBoardHistory'
 import { setObjectRect } from '../primitives/objectRectRegistry'
 import type { OverlayRect } from '@renderer/hooks/useStageOverlayRect'
 import { TodoRow } from './TodoRow'
@@ -50,7 +50,7 @@ export function TodoListOverlay({ item, rect, onGroupDragEnd }: Props): JSX.Elem
   const resizeItem = useBoardStore((s) => s.resizeItem)
   const moveItem = useBoardStore((s) => s.moveItem)
   const selectItem = useUiStore((s) => s.selectItem)
-  const { commit } = useSectionHistory()
+  const { commit } = useBoardHistory()
   const bodyRef = useRef<HTMLDivElement>(null)
   // Live measured content height (unscaled). Drives both the overlay's own
   // box and the persisted `h`, so the hit area can never disagree with what
@@ -90,7 +90,7 @@ export function TodoListOverlay({ item, rect, onGroupDragEnd }: Props): JSX.Elem
   }
 
   function commitTree(next: typeof item.children): void {
-    commit(item.sectionId, () => updateItem(item.id, { children: next }))
+    commit(item.boardId, () => updateItem(item.id, { children: next }))
   }
 
   // Auto-grow WIDTH to fit the widest row's text, so nothing is squeezed to
@@ -201,7 +201,7 @@ export function TodoListOverlay({ item, rect, onGroupDragEnd }: Props): JSX.Elem
       // entry for it.
       if (dx === 0 && dy === 0) return
 
-      commit(item.sectionId, () => {
+      commit(item.boardId, () => {
         void moveItem(item.id, drag.lastX, drag.lastY)
         onGroupDragEnd?.(dx, dy)
       })
@@ -215,7 +215,7 @@ export function TodoListOverlay({ item, rect, onGroupDragEnd }: Props): JSX.Elem
       window.removeEventListener('pointerup', handleUp)
       window.removeEventListener('pointercancel', handleUp)
     }
-  }, [cardDragging, item.id, item.sectionId, item.w, item.h, rect.scale, commit, moveItem, onGroupDragEnd, selectItem])
+  }, [cardDragging, item.id, item.boardId, item.w, item.h, rect.scale, commit, moveItem, onGroupDragEnd, selectItem])
 
   // --- Drag to reorder / re-nest ----------------------------------------
   //

@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react'
 import { addDays, format, isToday, startOfDay } from 'date-fns'
-import { ChevronLeft, ChevronRight, ListChecks, ArrowUpRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ListChecks, ArrowUpRight, LayoutGrid } from 'lucide-react'
 import { useBoardStore, type DeadlineRef } from '@renderer/state/boardStore'
 import { useUiStore } from '@renderer/state/uiStore'
 import { useDeadlines } from '@renderer/hooks/useDeadlines'
 import { toggleDone } from '../canvas/items/todoTree'
 import styles from './Dashboard.module.css'
+
+// Sentinel for the board filter's "every board" option. A string (rather
+// than null) so it round-trips through the <select> value like any board id.
+const ALL_BOARDS = '__all__'
 
 // The selected day's to-dos, pulled from board-wide deadlines (the same
 // aggregation the Calendar uses) so this panel and the canvas can never
@@ -13,6 +17,10 @@ import styles from './Dashboard.module.css'
 //
 // Navigation is forward-only from today: the dashboard is for planning what's
 // ahead, and past days are the Calendar's job.
+//
+// Filtered to one board at a time (HomeBoard by default) to keep the day view
+// focused. The Alerts panel deliberately stays unfiltered — it answers "what
+// needs attention anywhere", which is the opposite question.
 export function DayTodoPanel(): JSX.Element {
   // Derived, not fetched — so checking a to-do on its canvas is reflected
   // here immediately (and vice versa) with no refresh call to coordinate.
@@ -25,10 +33,25 @@ export function DayTodoPanel(): JSX.Element {
   const [cursor, setCursor] = useState(() => startOfDay(new Date()))
   const atToday = isToday(cursor)
 
+  // Board filter. Defaults to HomeBoard; ALL_BOARDS shows every board's
+  // to-dos. Resolved lazily (rather than seeded in useState) because boards
+  // load asynchronously — on the first render the list is still empty, so
+  // seeding from it would pin the filter to a stale value.
+  const boards = useBoardStore((s) => s.boards)
+  const homeBoardId = boards.find((b) => b.isHome)?.id ?? null
+  const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null)
+  const activeBoardId = selectedBoardId ?? homeBoardId
+  const activeBoardName = boards.find((b) => b.id === activeBoardId)?.name ?? null
+
   const dayKey = format(cursor, 'yyyy-MM-dd')
   const dayDeadlines = useMemo(
-    () => deadlines.filter((d) => d.date.slice(0, 10) === dayKey),
-    [deadlines, dayKey]
+    () =>
+      deadlines.filter(
+        (d) =>
+          d.date.slice(0, 10) === dayKey &&
+          (activeBoardId === ALL_BOARDS || d.boardId === activeBoardId)
+      ),
+    [deadlines, dayKey, activeBoardId]
   )
 
   const doneCount = dayDeadlines.filter((d) => d.done).length
@@ -48,7 +71,7 @@ export function DayTodoPanel(): JSX.Element {
   }
 
   function jumpTo(ref: DeadlineRef): void {
-    openTab(ref.sectionId)
+    openTab(ref.boardId)
     requestFocusItem(ref.itemId)
   }
 
@@ -97,12 +120,31 @@ export function DayTodoPanel(): JSX.Element {
         )}
       </div>
 
+      <div className={styles.boardFilter}>
+        <LayoutGrid size={13} className={styles.boardFilterIcon} />
+        <select
+          className={styles.boardSelect}
+          value={activeBoardId ?? ''}
+          onChange={(e) => setSelectedBoardId(e.target.value)}
+          aria-label="Filter to-dos by board"
+        >
+          {boards.map((board) => (
+            <option key={board.id} value={board.id}>
+              {board.name}
+            </option>
+          ))}
+          <option value={ALL_BOARDS}>All boards</option>
+        </select>
+      </div>
+
       <div className={styles.todoList}>
         {dayDeadlines.length === 0 ? (
           <p className={styles.emptyHint}>
-            {atToday
-              ? 'Nothing due today. Enjoy the clear runway.'
-              : `Nothing due on ${format(cursor, 'MMM d')}.`}
+            {atToday ? 'Nothing due today' : `Nothing due on ${format(cursor, 'MMM d')}`}
+            {/* Name the board being filtered to, so an empty list never reads
+                as "nothing due anywhere" when another board has items. */}
+            {activeBoardId !== ALL_BOARDS && activeBoardName ? ` in ${activeBoardName}` : ''}
+            {atToday && activeBoardId === ALL_BOARDS ? '. Enjoy the clear runway.' : '.'}
           </p>
         ) : (
           dayDeadlines.map((ref) => (
@@ -121,8 +163,10 @@ export function DayTodoPanel(): JSX.Element {
                 <span className={styles.todoText}>
                   {ref.nodeText || <em className={styles.untitled}>Untitled task</em>}
                 </span>
+                {/* Drop the board name when filtered to a single board — it
+                    would repeat the select's value on every row. */}
                 <span className={styles.todoSource}>
-                  {ref.sectionName} · {ref.itemName}
+                  {activeBoardId === ALL_BOARDS ? `${ref.boardName} · ${ref.itemName}` : ref.itemName}
                 </span>
               </div>
               {ref.repeat && <span className={styles.repeatTag}>{ref.repeat}</span>}

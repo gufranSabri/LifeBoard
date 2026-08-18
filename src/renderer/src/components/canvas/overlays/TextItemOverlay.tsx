@@ -94,15 +94,15 @@ export function TextItemOverlay({ item, rect }: Props): JSX.Element | null {
     if (isEditing && !editSessionSnapshotTaken.current) {
       editSessionSnapshotTaken.current = true
       const { items, connectors } = useBoardStore.getState()
-      pushUndo(item.sectionId, {
-        items: items.filter((i) => i.sectionId === item.sectionId),
-        connectors: connectors.filter((c) => c.sectionId === item.sectionId)
+      pushUndo(item.boardId, {
+        items: items.filter((i) => i.boardId === item.boardId),
+        connectors: connectors.filter((c) => c.boardId === item.boardId)
       })
     }
     if (!isEditing) {
       editSessionSnapshotTaken.current = false
     }
-  }, [isEditing, editor, item.sectionId, pushUndo])
+  }, [isEditing, editor, item.boardId, pushUndo])
 
   if (!editor) return null
 

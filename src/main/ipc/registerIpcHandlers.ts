@@ -30,10 +30,10 @@ export function registerIpcHandlers(): void {
 
   handle('lifeboard:data:getFullState', () => boardStore.getFullState())
 
-  handle('lifeboard:sections:create', (_e, name: string) => boardStore.createSection(name))
-  handle('lifeboard:sections:rename', (_e, id: string, name: string) => boardStore.renameSection(id, name))
-  handle('lifeboard:sections:delete', (_e, id: string) => boardStore.deleteSection(id))
-  handle('lifeboard:sections:list', () => boardStore.listSections())
+  handle('lifeboard:boards:create', (_e, name: string) => boardStore.createBoard(name))
+  handle('lifeboard:boards:rename', (_e, id: string, name: string) => boardStore.renameBoard(id, name))
+  handle('lifeboard:boards:delete', (_e, id: string) => boardStore.deleteBoard(id))
+  handle('lifeboard:boards:list', () => boardStore.listBoards())
 
   handle('lifeboard:items:create', (_e, input) => boardStore.createItem(input))
   handle('lifeboard:items:update', (_e, id: string, patch: Record<string, unknown>) =>
@@ -49,9 +49,9 @@ export function registerIpcHandlers(): void {
   handle('lifeboard:connectors:delete', (_e, id: string) => boardStore.deleteConnector(id))
 
   handle(
-    'lifeboard:items:replaceSectionItems',
-    (_e, sectionId: string, items: unknown[], connectors: unknown[]) =>
-      boardStore.replaceSectionItems(sectionId, items as any, connectors as any)
+    'lifeboard:items:replaceBoardItems',
+    (_e, boardId: string, items: unknown[], connectors: unknown[]) =>
+      boardStore.replaceBoardItems(boardId, items as any, connectors as any)
   )
 
   handle('lifeboard:manifesto:list', () => boardStore.listManifesto())

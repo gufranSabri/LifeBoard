@@ -5,7 +5,7 @@ import { useDeadlines } from '@renderer/hooks/useDeadlines'
 import styles from './NotificationPanel.module.css'
 
 // Dropdown panel anchored under the header's bell icon — shows ONLY what is
-// due today, aggregated across every to-do item in every section. Clicking
+// due today, aggregated across every to-do item in every board. Clicking
 // an entry jumps to that item.
 //
 // Overdue and future deadlines are deliberately not listed here: the panel
@@ -23,14 +23,14 @@ export function NotificationPanel(): JSX.Element {
     .sort((a, b) => compareAsc(parseISO(a.date), parseISO(b.date)))
 
   function jumpTo(ref: DeadlineRef): void {
-    openTab(ref.sectionId)
+    openTab(ref.boardId)
     requestFocusItem(ref.itemId)
     closePanel()
   }
 
   return (
     <div className={styles.panel}>
-      <Section
+      <Board
         title="Due today"
         items={dueToday}
         onJump={jumpTo}
@@ -40,7 +40,7 @@ export function NotificationPanel(): JSX.Element {
   )
 }
 
-function Section({
+function Board({
   title,
   items,
   onJump,
@@ -52,8 +52,8 @@ function Section({
   emptyLabel: string
 }): JSX.Element {
   return (
-    <div className={styles.section}>
-      <div className={styles.sectionTitle}>
+    <div className={styles.board}>
+      <div className={styles.groupTitle}>
         {title} <span className={styles.count}>{items.length}</span>
       </div>
       {items.length === 0 ? (
@@ -64,7 +64,7 @@ function Section({
             <button key={d.deadlineId} className={styles.row} onClick={() => onJump(d)}>
               <span className={styles.rowText}>{d.nodeText || '(untitled item)'}</span>
               <span className={styles.rowMeta}>
-                {d.itemName} · {d.sectionName}
+                {d.itemName} · {d.boardName}
               </span>
               <span className={styles.rowDate}>{format(parseISO(d.date), 'MMM d')}</span>
             </button>

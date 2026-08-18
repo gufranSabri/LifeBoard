@@ -4,10 +4,10 @@ import { HistoryToolbar } from './HistoryToolbar'
 import styles from './CanvasToolbars.module.css'
 
 interface Props {
-  sectionId: string
+  boardId: string
 }
 
-export function CanvasToolbars({ sectionId }: Props): JSX.Element {
+export function CanvasToolbars({ boardId }: Props): JSX.Element {
   return (
     <>
       <div className={styles.topLeftStack}>
@@ -15,7 +15,7 @@ export function CanvasToolbars({ sectionId }: Props): JSX.Element {
         <ConnectorToolbar />
       </div>
       <div className={styles.topRight}>
-        <HistoryToolbar sectionId={sectionId} />
+        <HistoryToolbar boardId={boardId} />
       </div>
     </>
   )

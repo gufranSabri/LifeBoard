@@ -4,7 +4,7 @@ import { useThemeColor } from '@renderer/hooks/useThemeColor'
 import type { TextItem } from '@renderer/state/boardStore'
 import { useBoardStore } from '@renderer/state/boardStore'
 import { useUiStore } from '@renderer/state/uiStore'
-import { useSectionHistory } from '@renderer/hooks/useSectionHistory'
+import { useBoardHistory } from '@renderer/hooks/useBoardHistory'
 
 interface Props {
   item: TextItem
@@ -31,7 +31,7 @@ interface Props {
 export function TextItemNode({ item, onClick, onGroupDragEnd }: Props): JSX.Element {
   const moveItem = useBoardStore((s) => s.moveItem)
   const resizeItem = useBoardStore((s) => s.resizeItem)
-  const { commit } = useSectionHistory()
+  const { commit } = useBoardHistory()
   // Selection is a SET now (shift-click / marquee), so membership —
   // not equality with the single focused id — decides the highlight.
   const selectedItemIds = useUiStore((s) => s.selectedItemIds)
@@ -61,12 +61,12 @@ export function TextItemNode({ item, onClick, onGroupDragEnd }: Props): JSX.Elem
       onSelect={onClick}
       onDblClick={() => startEditing(item.id)}
       onDragEnd={(x, y, dx, dy) => {
-        commit(item.sectionId, () => {
+        commit(item.boardId, () => {
           void moveItem(item.id, x, y)
           onGroupDragEnd?.(dx, dy)
         })
       }}
-      onResize={(x, y, w, h) => commit(item.sectionId, () => resizeItem(item.id, x, y, w, h))}
+      onResize={(x, y, w, h) => commit(item.boardId, () => resizeItem(item.id, x, y, w, h))}
     >
       <Line points={[0, item.h - 1, item.w, item.h - 1]} stroke={underlineColor} strokeWidth={1} />
       {isConnectorSource && (
