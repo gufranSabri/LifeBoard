@@ -185,7 +185,18 @@ export const BoardDocumentSchema = z.object({
   // Dashboard "manifesto" — the day's schedule. A flat ordered list (no
   // nesting), each entry pairing a free-text time with what to do then.
   // `.default([])` so boards saved before the dashboard existed load fine.
-  manifesto: z.array(ManifestoEntrySchema).default([])
+  manifesto: z.array(ManifestoEntrySchema).default([]),
+  // Manual ordering for the dashboard's day to-do list, as an array of
+  // to-do node ids in the user's chosen sequence.
+  //
+  // Kept OUT of the to-do trees themselves: those rows are gathered from
+  // to-do items across every board, so "position in the dashboard list" is a
+  // dashboard concern, not a property of any one board's tree. Storing it
+  // here also means reordering never rewrites board data.
+  //
+  // Ids that are no longer present are ignored on read, so a deleted to-do
+  // can't corrupt the ordering.
+  todoOrder: z.array(z.string()).default([])
 })
 export type BoardDocument = z.infer<typeof BoardDocumentSchema>
 
@@ -197,7 +208,8 @@ export function createEmptyBoardDocument(): BoardDocument {
     boards: [{ id: homeId, name: 'HomeBoard', isHome: true, createdAt: now, order: 0 }],
     items: [],
     connectors: [],
-    manifesto: []
+    manifesto: [],
+    todoOrder: []
   }
 }
 

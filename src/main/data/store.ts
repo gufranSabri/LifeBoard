@@ -226,6 +226,21 @@ class BoardStore {
     return this.listManifesto()
   }
 
+  // ---- dashboard to-do ordering ----
+
+  getTodoOrder(): string[] {
+    return [...this.board.todoOrder]
+  }
+
+  // Stores the dashboard day-list sequence as to-do node ids. Replaces the
+  // stored order wholesale; ids for to-dos that no longer exist are harmless
+  // (readers ignore unknown ids), so no pruning is needed on write.
+  setTodoOrder(orderedIds: string[]): string[] {
+    this.board.todoOrder = [...orderedIds]
+    this.scheduleBoardWrite()
+    return this.getTodoOrder()
+  }
+
   // ---- repeating deadlines ----
 
   // Advances every repeating to-do deadline that has fallen into a past

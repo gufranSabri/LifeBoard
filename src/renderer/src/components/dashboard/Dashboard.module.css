@@ -223,7 +223,9 @@
 /* Fixed-width so the activity text lines up into a readable column
    regardless of how long each time label is. */
 .timeInput {
-  width: 108px;
+  /* Wide enough for free-text placements like "before 6" or "after standup",
+     not just a clock time. */
+  width: 216px;
   flex-shrink: 0;
   height: 30px;
   padding: 0 8px;
@@ -427,13 +429,42 @@
 .todoRow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 8px;
+  gap: 8px;
+  padding: 7px 8px 7px 2px;
   border-radius: var(--lb-radius-sm);
 }
 
 .todoRow:hover {
   background: var(--lb-bg-hover);
+}
+
+.todoRowDragging {
+  opacity: 0.4;
+}
+
+.todoGrip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--lb-text-secondary);
+  cursor: grab;
+  opacity: 0.35;
+  touch-action: none;
+}
+
+.todoRow:hover .todoGrip {
+  opacity: 1;
+}
+
+.todoGrip:active {
+  cursor: grabbing;
 }
 
 .todoCheckbox {

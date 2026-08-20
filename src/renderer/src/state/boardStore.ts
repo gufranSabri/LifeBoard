@@ -154,6 +154,11 @@ interface BoardState {
   deleteManifestoEntry: (id: string) => Promise<void>
   reorderManifesto: (orderedIds: string[]) => Promise<void>
 
+  // Manual ordering for the dashboard's day to-do list (to-do node ids).
+  todoOrder: string[]
+  loadTodoOrder: () => Promise<void>
+  setTodoOrder: (orderedIds: string[]) => Promise<void>
+
   // User's display name, shown in the dashboard greeting.
   userName: string
   loadUserName: () => Promise<void>
@@ -166,6 +171,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   items: [],
   connectors: [],
   manifesto: [],
+  todoOrder: [],
   userName: 'Ahmed',
 
   load: async () => {
@@ -208,6 +214,16 @@ export const useBoardStore = create<BoardState>((set, get) => ({
         .sort((a, b) => a.order - b.order)
     }))
     set({ manifesto: await window.lifeboard.manifesto.reorder(orderedIds) })
+  },
+
+  loadTodoOrder: async () => {
+    set({ todoOrder: await window.lifeboard.todoOrder.get() })
+  },
+  setTodoOrder: async (orderedIds) => {
+    // Applied locally first so the dropped row stays where it landed rather
+    // than snapping back for a frame while the write round-trips.
+    set({ todoOrder: orderedIds })
+    set({ todoOrder: await window.lifeboard.todoOrder.set(orderedIds) })
   },
 
   loadUserName: async () => {

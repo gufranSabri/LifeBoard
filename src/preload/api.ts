@@ -44,6 +44,10 @@ export const lifeboardApi = {
     delete: (id: string) => invoke<void>('lifeboard:manifesto:delete', id),
     reorder: (orderedIds: string[]) => invoke<any[]>('lifeboard:manifesto:reorder', orderedIds)
   },
+  todoOrder: {
+    get: () => invoke<string[]>('lifeboard:todoOrder:get'),
+    set: (orderedIds: string[]) => invoke<string[]>('lifeboard:todoOrder:set', orderedIds)
+  },
   settings: {
     get: () => invoke<any>('lifeboard:settings:get'),
     update: (patch: Record<string, unknown>) => invoke<any>('lifeboard:settings:update', patch)

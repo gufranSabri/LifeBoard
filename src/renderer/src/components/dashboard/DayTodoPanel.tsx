@@ -1,6 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, format, isToday, startOfDay } from 'date-fns'
-import { ChevronLeft, ChevronRight, ListChecks, ArrowUpRight, LayoutGrid } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ListChecks,
+  ArrowUpRight,
+  LayoutGrid,
+  GripVertical
+} from 'lucide-react'
 import { useBoardStore, type DeadlineRef } from '@renderer/state/boardStore'
 import { useUiStore } from '@renderer/state/uiStore'
 import { useDeadlines } from '@renderer/hooks/useDeadlines'
@@ -30,8 +37,22 @@ export function DayTodoPanel(): JSX.Element {
   const openTab = useUiStore((s) => s.openTab)
   const requestFocusItem = useUiStore((s) => s.requestFocusItem)
 
+  const todoOrder = useBoardStore((s) => s.todoOrder)
+  const loadTodoOrder = useBoardStore((s) => s.loadTodoOrder)
+  const setTodoOrder = useBoardStore((s) => s.setTodoOrder)
+
   const [cursor, setCursor] = useState(() => startOfDay(new Date()))
   const atToday = isToday(cursor)
+
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [dropIndex, setDropIndex] = useState<number | null>(null)
+  const dropIndexRef = useRef<number | null>(null)
+  dropIndexRef.current = dropIndex
+  const listRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    void loadTodoOrder()
+  }, [loadTodoOrder])
 
   // Board filter. Defaults to HomeBoard; ALL_BOARDS shows every board's
   // to-dos. Resolved lazily (rather than seeded in useState) because boards
@@ -44,15 +65,32 @@ export function DayTodoPanel(): JSX.Element {
   const activeBoardName = boards.find((b) => b.id === activeBoardId)?.name ?? null
 
   const dayKey = format(cursor, 'yyyy-MM-dd')
-  const dayDeadlines = useMemo(
-    () =>
-      deadlines.filter(
-        (d) =>
-          d.date.slice(0, 10) === dayKey &&
-          (activeBoardId === ALL_BOARDS || d.boardId === activeBoardId)
-      ),
-    [deadlines, dayKey, activeBoardId]
-  )
+  const dayDeadlines = useMemo(() => {
+    const matching = deadlines.filter(
+      (d) =>
+        d.date.slice(0, 10) === dayKey &&
+        (activeBoardId === ALL_BOARDS || d.boardId === activeBoardId)
+    )
+    // Sort by, in order:
+    //  1. done — checked items sink to the bottom, so what's left to do stays
+    //     at the top without anything being hidden.
+    //  2. the saved manual order (drag-to-reorder).
+    //  3. natural order, for rows never dragged — a stored rank is absent for
+    //     those, so they sort after ranked ones and a new to-do appears at the
+    //     end rather than jumping into a hand-arranged list.
+    //
+    // Unchecking restores an item to its manual position rather than leaving
+    // it stranded at the bottom, because `done` is only the first key — the
+    // rank underneath it is never rewritten by checking.
+    const rank = new Map(todoOrder.map((id, i) => [id, i]))
+    return matching
+      .map((d, i) => ({ d, rank: rank.get(d.nodeId) ?? Number.MAX_SAFE_INTEGER, i }))
+      .sort(
+        (a, b) =>
+          Number(a.d.done) - Number(b.d.done) || a.rank - b.rank || a.i - b.i
+      )
+      .map((e) => e.d)
+  }, [deadlines, dayKey, activeBoardId, todoOrder])
 
   const doneCount = dayDeadlines.filter((d) => d.done).length
 
@@ -74,6 +112,66 @@ export function DayTodoPanel(): JSX.Element {
     openTab(ref.boardId)
     requestFocusItem(ref.itemId)
   }
+
+  // --- Drag to reorder (flat: no nesting, unlike the canvas to-do trees) ---
+
+  function handleDragStart(nodeId: string, e: React.PointerEvent): void {
+    if (e.button !== 0) return
+    e.preventDefault()
+    setDraggingId(nodeId)
+  }
+
+  useEffect(() => {
+    if (!draggingId) return
+
+    function handleMove(e: PointerEvent): void {
+      const listEl = listRef.current
+      if (!listEl) return
+      const rows = Array.from(listEl.querySelectorAll<HTMLElement>('[data-todo-row]'))
+      let index = 0
+      for (const row of rows) {
+        const box = row.getBoundingClientRect()
+        if (e.clientY < box.top + box.height / 2) break
+        index++
+      }
+      setDropIndex(index)
+    }
+
+    function handleUp(): void {
+      const target = dropIndexRef.current
+      if (draggingId && target !== null) {
+        const ids = dayDeadlines.map((d) => d.nodeId)
+        const from = ids.indexOf(draggingId)
+        if (from !== -1) {
+          const without = ids.filter((id) => id !== draggingId)
+          // The gap index counts the dragged row while it is still rendered,
+          // so dropping below its own position is one slot too far.
+          const insertAt = target > from ? target - 1 : target
+          const nextDay = [...without.slice(0, insertAt), draggingId, ...without.slice(insertAt)]
+
+          // Merge this day's new sequence back into the global order: keep
+          // every id that isn't on screen exactly where it was, and splice
+          // the visible ones into the positions they now occupy. Writing only
+          // `nextDay` would wipe the ordering of every other day and board.
+          const visible = new Set(ids)
+          const others = todoOrder.filter((id) => !visible.has(id))
+          void setTodoOrder([...nextDay, ...others])
+        }
+      }
+      setDraggingId(null)
+      setDropIndex(null)
+    }
+
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleUp)
+    return () => {
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleUp)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draggingId, dayDeadlines, todoOrder])
 
   return (
     <section className={styles.panel}>
@@ -137,7 +235,7 @@ export function DayTodoPanel(): JSX.Element {
         </select>
       </div>
 
-      <div className={styles.todoList}>
+      <div ref={listRef} className={styles.todoList}>
         {dayDeadlines.length === 0 ? (
           <p className={styles.emptyHint}>
             {atToday ? 'Nothing due today' : `Nothing due on ${format(cursor, 'MMM d')}`}
@@ -147,11 +245,22 @@ export function DayTodoPanel(): JSX.Element {
             {atToday && activeBoardId === ALL_BOARDS ? '. Enjoy the clear runway.' : '.'}
           </p>
         ) : (
-          dayDeadlines.map((ref) => (
-            <div
-              key={`${ref.itemId}:${ref.nodeId}`}
-              className={`${styles.todoRow} ${ref.done ? styles.todoRowDone : ''}`}
-            >
+          dayDeadlines.map((ref, i) => (
+            <div key={`${ref.itemId}:${ref.nodeId}`} data-todo-row>
+              {dropIndex === i && draggingId && <div className={styles.dropLine} />}
+              <div
+                className={`${styles.todoRow} ${ref.done ? styles.todoRowDone : ''} ${
+                  draggingId === ref.nodeId ? styles.todoRowDragging : ''
+                }`}
+              >
+              <button
+                className={styles.todoGrip}
+                onPointerDown={(e) => handleDragStart(ref.nodeId, e)}
+                aria-label="Reorder"
+                title="Drag to reorder"
+              >
+                <GripVertical size={16} strokeWidth={2.5} />
+              </button>
               <input
                 type="checkbox"
                 className={styles.todoCheckbox}
@@ -178,9 +287,11 @@ export function DayTodoPanel(): JSX.Element {
               >
                 <ArrowUpRight size={15} />
               </button>
+              </div>
             </div>
           ))
         )}
+        {dropIndex === dayDeadlines.length && draggingId && <div className={styles.dropLine} />}
       </div>
     </section>
   )

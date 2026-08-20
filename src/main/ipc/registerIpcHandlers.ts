@@ -64,6 +64,11 @@ export function registerIpcHandlers(): void {
     boardStore.reorderManifesto(orderedIds)
   )
 
+  handle('lifeboard:todoOrder:get', () => boardStore.getTodoOrder())
+  handle('lifeboard:todoOrder:set', (_e, orderedIds: string[]) =>
+    boardStore.setTodoOrder(orderedIds)
+  )
+
   handle('lifeboard:settings:get', () => boardStore.getSettings())
   handle('lifeboard:settings:update', (_e, patch) => boardStore.updateSettings(patch))
 
