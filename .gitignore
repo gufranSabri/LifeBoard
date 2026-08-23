@@ -1,11 +1,2 @@
-node_modules
-out
-release
-dist
-dist-electron
 .DS_Store
-*.log
-.env
-.env.local
-resources/.icon-build/
 .claude/

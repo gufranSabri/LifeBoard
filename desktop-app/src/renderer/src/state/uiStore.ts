@@ -12,8 +12,12 @@ export const CALENDAR_TAB_ID = '__calendar__'
 // it's exempt from pruneTabs and rendered specially by MainBody.
 export const DASHBOARD_TAB_ID = '__dashboard__'
 
+// Same pseudo-tab arrangement as the Calendar/Dashboard: TimelineBoard's
+// data (timelines) isn't backed by a Board record either.
+export const TIMELINE_TAB_ID = '__timeline__'
+
 // Pseudo-tabs are the tabs with no Board record behind them.
-export const PSEUDO_TAB_IDS: readonly string[] = [CALENDAR_TAB_ID, DASHBOARD_TAB_ID]
+export const PSEUDO_TAB_IDS: readonly string[] = [CALENDAR_TAB_ID, DASHBOARD_TAB_ID, TIMELINE_TAB_ID]
 
 // What clicking the canvas currently does:
 //  - null: nothing armed, canvas clicks just deselect

@@ -97,6 +97,27 @@ export interface ManifestoEntry {
   order: number
 }
 
+// A single node on a timeline's tree. `parentId` is null only for the
+// auto-created "Start" checkpoint (root of the tree); every other checkpoint
+// names exactly one existing checkpoint in the same timeline as its parent.
+export interface TimelineCheckpoint {
+  id: string
+  timelineId: string
+  name: string
+  date: string
+  parentId: string | null
+  linkedTodo: { itemId: string; nodeId: string } | null
+  createdAt: string
+}
+
+export interface Timeline {
+  id: string
+  name: string
+  order: number
+  createdAt: string
+  checkpoints: TimelineCheckpoint[]
+}
+
 export type Item = TextItem | PostItItem | BoardLinkItem | TodoListItem
 export type ItemType = Item['type']
 
@@ -163,6 +184,25 @@ interface BoardState {
   userName: string
   loadUserName: () => Promise<void>
   setUserName: (name: string) => Promise<void>
+
+  // TimelineBoard.
+  timelines: Timeline[]
+  loadTimelines: () => Promise<void>
+  createTimeline: (name: string) => Promise<Timeline>
+  renameTimeline: (id: string, name: string) => Promise<void>
+  deleteTimeline: (id: string) => Promise<void>
+  createCheckpoint: (input: {
+    timelineId: string
+    name: string
+    date: string
+    parentId: string
+    linkedTodo?: { itemId: string; nodeId: string } | null
+  }) => Promise<TimelineCheckpoint>
+  updateCheckpoint: (
+    id: string,
+    patch: { name?: string; date?: string; linkedTodo?: { itemId: string; nodeId: string } | null }
+  ) => Promise<void>
+  deleteCheckpoint: (id: string) => Promise<void>
 }
 
 export const useBoardStore = create<BoardState>((set, get) => ({
@@ -173,6 +213,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   manifesto: [],
   todoOrder: [],
   userName: 'Ahmed',
+  timelines: [],
 
   load: async () => {
     const state = await window.lifeboard.data.getFullState()
@@ -180,6 +221,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       boards: state.boards,
       items: state.items,
       connectors: state.connectors,
+      timelines: state.timelines,
       loaded: true
     })
   },
@@ -329,6 +371,50 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     set((s) => ({
       items: [...s.items.filter((i) => i.boardId !== boardId), ...snapshot.items],
       connectors: [...s.connectors.filter((c) => c.boardId !== boardId), ...snapshot.connectors]
+    }))
+  },
+
+  loadTimelines: async () => {
+    set({ timelines: await window.lifeboard.timelines.list() })
+  },
+  createTimeline: async (name) => {
+    const timeline = await window.lifeboard.timelines.create(name)
+    set((s) => ({ timelines: [...s.timelines, timeline] }))
+    return timeline
+  },
+  renameTimeline: async (id, name) => {
+    await window.lifeboard.timelines.rename(id, name)
+    set((s) => ({ timelines: s.timelines.map((t) => (t.id === id ? { ...t, name } : t)) }))
+  },
+  deleteTimeline: async (id) => {
+    await window.lifeboard.timelines.delete(id)
+    set((s) => ({ timelines: s.timelines.filter((t) => t.id !== id) }))
+  },
+  createCheckpoint: async (input) => {
+    const checkpoint = await window.lifeboard.checkpoints.create(input)
+    set((s) => ({
+      timelines: s.timelines.map((t) =>
+        t.id === input.timelineId ? { ...t, checkpoints: [...t.checkpoints, checkpoint] } : t
+      )
+    }))
+    return checkpoint
+  },
+  updateCheckpoint: async (id, patch) => {
+    const updated = await window.lifeboard.checkpoints.update(id, patch)
+    set((s) => ({
+      timelines: s.timelines.map((t) => ({
+        ...t,
+        checkpoints: t.checkpoints.map((c) => (c.id === id ? updated : c))
+      }))
+    }))
+  },
+  deleteCheckpoint: async (id) => {
+    await window.lifeboard.checkpoints.delete(id)
+    set((s) => ({
+      timelines: s.timelines.map((t) => ({
+        ...t,
+        checkpoints: t.checkpoints.filter((c) => c.id !== id)
+      }))
     }))
   }
 }))

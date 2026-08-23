@@ -2,11 +2,12 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ChevronsDownUp,
+  GitBranch,
   Home,
   LayoutDashboard,
   LayoutGrid
 } from 'lucide-react'
-import { useUiStore, DASHBOARD_TAB_ID } from '@renderer/state/uiStore'
+import { useUiStore, DASHBOARD_TAB_ID, TIMELINE_TAB_ID } from '@renderer/state/uiStore'
 import { useBoardStore } from '@renderer/state/boardStore'
 import { CanvasElementList } from './CanvasElementList'
 import styles from './Sidebar.module.css'
@@ -75,6 +76,15 @@ export function Sidebar(): JSX.Element {
             <span>{home.name}</span>
           </button>
         )}
+        <button
+          className={`${styles.navItem} ${
+            activeTabId === TIMELINE_TAB_ID ? styles.navItemActive : ''
+          }`}
+          onClick={() => openTab(TIMELINE_TAB_ID)}
+        >
+          <GitBranch size={15} />
+          <span>TimelineBoard</span>
+        </button>
       </nav>
 
       <div className={styles.group}>

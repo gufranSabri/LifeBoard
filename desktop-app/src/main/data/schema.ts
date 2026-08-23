@@ -177,6 +177,37 @@ export const ManifestoEntrySchema = z.object({
 })
 export type ManifestoEntry = z.infer<typeof ManifestoEntrySchema>
 
+// A single node on a timeline's tree: a named, dated marker with an optional
+// read-only reference to a to-do node elsewhere (never denormalized —
+// resolved for display by walking `items` fresh each time, see
+// timelineAggregator.ts). `parentId` is null only for the auto-created
+// "Start" checkpoint (today's date, no link); every other checkpoint names
+// exactly one existing checkpoint in the same timeline as its parent, so the
+// whole timeline forms a strict one-parent tree (branches allowed, no
+// merges).
+export const TimelineCheckpointSchema = z.object({
+  id: z.string(),
+  timelineId: z.string(),
+  name: z.string(),
+  date: z.string(), // ISO 8601 date (YYYY-MM-DD, local calendar day)
+  parentId: z.string().nullable(),
+  linkedTodo: z
+    .object({ itemId: z.string(), nodeId: z.string() })
+    .nullable()
+    .default(null),
+  createdAt: z.string()
+})
+export type TimelineCheckpoint = z.infer<typeof TimelineCheckpointSchema>
+
+export const TimelineSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  order: z.number(),
+  createdAt: z.string(),
+  checkpoints: z.array(TimelineCheckpointSchema).default([])
+})
+export type Timeline = z.infer<typeof TimelineSchema>
+
 export const BoardDocumentSchema = z.object({
   schemaVersion: z.number(),
   boards: z.array(BoardSchema),
@@ -186,6 +217,9 @@ export const BoardDocumentSchema = z.object({
   // nesting), each entry pairing a free-text time with what to do then.
   // `.default([])` so boards saved before the dashboard existed load fine.
   manifesto: z.array(ManifestoEntrySchema).default([]),
+  // TimelineBoard's timelines — see TimelineSchema. `.default([])` so boards
+  // saved before this feature existed load fine with no timelines.
+  timelines: z.array(TimelineSchema).default([]),
   // Manual ordering for the dashboard's day to-do list, as an array of
   // to-do node ids in the user's chosen sequence.
   //
@@ -209,6 +243,7 @@ export function createEmptyBoardDocument(): BoardDocument {
     items: [],
     connectors: [],
     manifesto: [],
+    timelines: [],
     todoOrder: []
   }
 }

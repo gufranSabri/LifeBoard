@@ -35,6 +35,18 @@ export const lifeboardApi = {
     create: (input: Record<string, unknown>) => invoke<any>('lifeboard:connectors:create', input),
     delete: (id: string) => invoke<void>('lifeboard:connectors:delete', id)
   },
+  timelines: {
+    list: () => invoke<any[]>('lifeboard:timelines:list'),
+    create: (name: string) => invoke<any>('lifeboard:timelines:create', name),
+    rename: (id: string, name: string) => invoke<void>('lifeboard:timelines:rename', id, name),
+    delete: (id: string) => invoke<void>('lifeboard:timelines:delete', id)
+  },
+  checkpoints: {
+    create: (input: Record<string, unknown>) => invoke<any>('lifeboard:checkpoints:create', input),
+    update: (id: string, patch: Record<string, unknown>) =>
+      invoke<any>('lifeboard:checkpoints:update', id, patch),
+    delete: (id: string) => invoke<void>('lifeboard:checkpoints:delete', id)
+  },
   manifesto: {
     list: () => invoke<any[]>('lifeboard:manifesto:list'),
     create: (input: { time?: string; text?: string }) =>
@@ -57,7 +69,11 @@ export const lifeboardApi = {
   },
   events: {
     onDataChanged: (
-      cb: (event: { scope: 'board' | 'item' | 'connector'; id: string; boardId: string }) => void
+      cb: (event: {
+        scope: 'board' | 'item' | 'connector' | 'timeline'
+        id: string
+        boardId: string
+      }) => void
     ) => on('lifeboard:data:changed', cb)
   }
 }

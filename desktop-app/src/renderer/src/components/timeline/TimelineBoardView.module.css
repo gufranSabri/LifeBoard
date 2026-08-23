@@ -1,0 +1,90 @@
+.container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--lb-bg-canvas);
+  overflow-y: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--lb-border-subtle);
+  flex-shrink: 0;
+}
+
+.headerTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--lb-text-primary);
+}
+
+.newTimelineForm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.newTimelineInput {
+  height: 28px;
+  padding: 0 10px;
+  background: var(--lb-bg-input);
+  border: 1px solid var(--lb-border-strong);
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-primary);
+  font-size: 12px;
+  min-width: 180px;
+}
+
+.newTimelineButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  background: var(--lb-accent);
+  border: none;
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-inverse);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.newTimelineButton:hover {
+  background: var(--lb-accent-hover);
+}
+
+.newTimelineCancel {
+  height: 28px;
+  padding: 0 10px;
+  background: var(--lb-bg-elevated);
+  border: 1px solid var(--lb-border-subtle);
+  border-radius: var(--lb-radius-sm);
+  color: var(--lb-text-secondary);
+  font-size: 12px;
+}
+
+.newTimelineCancel:hover {
+  background: var(--lb-bg-hover);
+  color: var(--lb-text-primary);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px 24px;
+}
+
+.empty {
+  color: var(--lb-text-disabled);
+  font-size: 13px;
+  padding: 32px 0;
+  text-align: center;
+}

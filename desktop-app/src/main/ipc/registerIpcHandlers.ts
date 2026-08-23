@@ -54,6 +54,19 @@ export function registerIpcHandlers(): void {
       boardStore.replaceBoardItems(boardId, items as any, connectors as any)
   )
 
+  handle('lifeboard:timelines:list', () => boardStore.listTimelines())
+  handle('lifeboard:timelines:create', (_e, name: string) => boardStore.createTimeline(name))
+  handle('lifeboard:timelines:rename', (_e, id: string, name: string) =>
+    boardStore.renameTimeline(id, name)
+  )
+  handle('lifeboard:timelines:delete', (_e, id: string) => boardStore.deleteTimeline(id))
+
+  handle('lifeboard:checkpoints:create', (_e, input) => boardStore.createCheckpoint(input))
+  handle('lifeboard:checkpoints:update', (_e, id: string, patch) =>
+    boardStore.updateCheckpoint(id, patch)
+  )
+  handle('lifeboard:checkpoints:delete', (_e, id: string) => boardStore.deleteCheckpoint(id))
+
   handle('lifeboard:manifesto:list', () => boardStore.listManifesto())
   handle('lifeboard:manifesto:create', (_e, input) => boardStore.createManifestoEntry(input ?? {}))
   handle('lifeboard:manifesto:update', (_e, id: string, patch) =>

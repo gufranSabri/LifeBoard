@@ -1,9 +1,10 @@
 import { LayoutGrid } from 'lucide-react'
-import { useUiStore, CALENDAR_TAB_ID, DASHBOARD_TAB_ID } from '@renderer/state/uiStore'
+import { useUiStore, CALENDAR_TAB_ID, DASHBOARD_TAB_ID, TIMELINE_TAB_ID } from '@renderer/state/uiStore'
 import { TabBar } from './TabBar'
 import { CanvasView } from '../canvas/CanvasView'
 import { CalendarView } from '../calendar/CalendarView'
 import { DashboardView } from '../dashboard/DashboardView'
+import { TimelineBoardView } from '../timeline/TimelineBoardView'
 import styles from './MainBody.module.css'
 
 export function MainBody(): JSX.Element {
@@ -29,6 +30,8 @@ export function MainBody(): JSX.Element {
                   <DashboardView />
                 ) : tabId === CALENDAR_TAB_ID ? (
                   <CalendarView />
+                ) : tabId === TIMELINE_TAB_ID ? (
+                  <TimelineBoardView />
                 ) : (
                   <CanvasView boardId={tabId} isActive={isActive} />
                 )}

@@ -1,5 +1,5 @@
-import { X, Calendar, LayoutDashboard } from 'lucide-react'
-import { useUiStore, CALENDAR_TAB_ID, DASHBOARD_TAB_ID } from '@renderer/state/uiStore'
+import { X, Calendar, GitBranch, LayoutDashboard } from 'lucide-react'
+import { useUiStore, CALENDAR_TAB_ID, DASHBOARD_TAB_ID, TIMELINE_TAB_ID } from '@renderer/state/uiStore'
 import { useBoardStore } from '@renderer/state/boardStore'
 import styles from './TabBar.module.css'
 
@@ -20,12 +20,15 @@ export function TabBar(): JSX.Element {
         const isActive = tabId === activeTabId
         const isCalendar = tabId === CALENDAR_TAB_ID
         const isDashboard = tabId === DASHBOARD_TAB_ID
+        const isTimeline = tabId === TIMELINE_TAB_ID
         const board = boards.find((s) => s.id === tabId)
         const label = isCalendar
           ? 'Calendar'
           : isDashboard
             ? 'Dashboard'
-            : (board?.name ?? tabId)
+            : isTimeline
+              ? 'TimelineBoard'
+              : (board?.name ?? tabId)
         return (
           <div
             key={tabId}
@@ -34,6 +37,7 @@ export function TabBar(): JSX.Element {
           >
             {isCalendar && <Calendar size={12} className={styles.tabIcon} />}
             {isDashboard && <LayoutDashboard size={12} className={styles.tabIcon} />}
+            {isTimeline && <GitBranch size={12} className={styles.tabIcon} />}
             <span className={styles.tabLabel}>{label}</span>
             <button
               className={styles.closeButton}

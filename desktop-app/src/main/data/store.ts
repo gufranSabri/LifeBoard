@@ -15,7 +15,9 @@ import {
   type Connector,
   type ConnectorStyle,
   type TodoNode,
-  type ManifestoEntry
+  type ManifestoEntry,
+  type Timeline,
+  type TimelineCheckpoint
 } from './schema'
 import { getBoardFilePath, getBoardBackupFilePath, getSettingsFilePath, getDataDir } from './paths'
 import { runMigrations, BOARD_MIGRATIONS, SETTINGS_MIGRATIONS } from './migrations/index'
@@ -24,7 +26,7 @@ import { rollRepeatingDeadlines, todayKey } from './todoRepeat'
 const WRITE_DEBOUNCE_MS = 300
 
 type ChangeListener = (event: {
-  scope: 'board' | 'item' | 'connector'
+  scope: 'board' | 'item' | 'connector' | 'timeline'
   id: string
   boardId: string
 }) => void
@@ -241,6 +243,121 @@ class BoardStore {
     return this.getTodoOrder()
   }
 
+  // ---- timelines ----
+
+  listTimelines(): Timeline[] {
+    return [...this.board.timelines].sort((a, b) => a.order - b.order)
+  }
+
+  // A new timeline always starts with one "Start" checkpoint — the root of
+  // its tree — dated today, unlinked, un-deletable, un-reparentable.
+  createTimeline(name: string): Timeline {
+    const maxOrder = this.board.timelines.reduce((m, t) => Math.max(m, t.order), -1)
+    const now = new Date().toISOString()
+    const timelineId = nanoid(10)
+    const start: TimelineCheckpoint = {
+      id: nanoid(10),
+      timelineId,
+      name: 'Start',
+      date: todayKey(new Date()),
+      parentId: null,
+      linkedTodo: null,
+      createdAt: now
+    }
+    const timeline: Timeline = {
+      id: timelineId,
+      name,
+      order: maxOrder + 1,
+      createdAt: now,
+      checkpoints: [start]
+    }
+    this.board.timelines.push(timeline)
+    this.scheduleBoardWrite()
+    this.emit({ scope: 'timeline', id: timeline.id, boardId: timeline.id })
+    return timeline
+  }
+
+  renameTimeline(id: string, name: string): void {
+    const timeline = this.board.timelines.find((t) => t.id === id)
+    if (!timeline) throw new Error(`Timeline not found: ${id}`)
+    timeline.name = name
+    this.scheduleBoardWrite()
+    this.emit({ scope: 'timeline', id, boardId: id })
+  }
+
+  deleteTimeline(id: string): void {
+    const before = this.board.timelines.length
+    this.board.timelines = this.board.timelines.filter((t) => t.id !== id)
+    if (this.board.timelines.length !== before) {
+      this.scheduleBoardWrite()
+      this.emit({ scope: 'timeline', id, boardId: id })
+    }
+  }
+
+  createCheckpoint(input: {
+    timelineId: string
+    name: string
+    date: string
+    parentId: string
+    linkedTodo?: { itemId: string; nodeId: string } | null
+  }): TimelineCheckpoint {
+    const timeline = this.board.timelines.find((t) => t.id === input.timelineId)
+    if (!timeline) throw new Error(`Timeline not found: ${input.timelineId}`)
+    const parent = timeline.checkpoints.find((c) => c.id === input.parentId)
+    if (!parent) throw new Error(`Parent checkpoint not found: ${input.parentId}`)
+
+    const checkpoint: TimelineCheckpoint = {
+      id: nanoid(10),
+      timelineId: timeline.id,
+      name: input.name,
+      date: input.date,
+      parentId: input.parentId,
+      linkedTodo: input.linkedTodo ?? null,
+      createdAt: new Date().toISOString()
+    }
+    timeline.checkpoints.push(checkpoint)
+    this.scheduleBoardWrite()
+    this.emit({ scope: 'timeline', id: timeline.id, boardId: timeline.id })
+    return checkpoint
+  }
+
+  updateCheckpoint(
+    id: string,
+    patch: { name?: string; date?: string; linkedTodo?: { itemId: string; nodeId: string } | null }
+  ): TimelineCheckpoint {
+    for (const timeline of this.board.timelines) {
+      const checkpoint = timeline.checkpoints.find((c) => c.id === id)
+      if (!checkpoint) continue
+      // The Start checkpoint's date/link are fixed invariants (today, no
+      // link) — only its containing timeline can be renamed, not Start
+      // itself in isolation, so patches to it are silently limited to name.
+      const isStart = checkpoint.parentId === null
+      Object.assign(checkpoint, {
+        name: patch.name ?? checkpoint.name,
+        date: isStart ? checkpoint.date : (patch.date ?? checkpoint.date),
+        linkedTodo: isStart ? null : (patch.linkedTodo ?? checkpoint.linkedTodo)
+      })
+      this.scheduleBoardWrite()
+      this.emit({ scope: 'timeline', id: timeline.id, boardId: timeline.id })
+      return checkpoint
+    }
+    throw new Error(`Checkpoint not found: ${id}`)
+  }
+
+  deleteCheckpoint(id: string): void {
+    for (const timeline of this.board.timelines) {
+      const checkpoint = timeline.checkpoints.find((c) => c.id === id)
+      if (!checkpoint) continue
+      if (checkpoint.parentId === null) throw new Error('Cannot delete the Start checkpoint')
+      const hasChildren = timeline.checkpoints.some((c) => c.parentId === id)
+      if (hasChildren) throw new Error('Cannot delete a checkpoint with children — delete leaves first')
+      timeline.checkpoints = timeline.checkpoints.filter((c) => c.id !== id)
+      this.scheduleBoardWrite()
+      this.emit({ scope: 'timeline', id: timeline.id, boardId: timeline.id })
+      return
+    }
+  }
+
   // ---- repeating deadlines ----
 
   // Advances every repeating to-do deadline that has fallen into a past
@@ -283,12 +400,14 @@ class BoardStore {
     boards: Board[]
     items: Item[]
     connectors: Connector[]
+    timelines: Timeline[]
     settings: Settings
   } {
     return {
       boards: this.board.boards,
       items: this.board.items,
       connectors: this.board.connectors,
+      timelines: this.board.timelines,
       settings: this.settings
     }
   }
@@ -594,6 +713,23 @@ class BoardStore {
         return undefined
       case 'items:replaceBoardItems':
         this.replaceBoardItems(payload.boardId, payload.items, payload.connectors)
+        return undefined
+      case 'timelines:list':
+        return this.listTimelines()
+      case 'timelines:create':
+        return this.createTimeline(payload.name)
+      case 'timelines:rename':
+        this.renameTimeline(payload.id, payload.name)
+        return undefined
+      case 'timelines:delete':
+        this.deleteTimeline(payload.id)
+        return undefined
+      case 'checkpoints:create':
+        return this.createCheckpoint(payload)
+      case 'checkpoints:update':
+        return this.updateCheckpoint(payload.id, payload.patch)
+      case 'checkpoints:delete':
+        this.deleteCheckpoint(payload.id)
         return undefined
       case 'data:getFullState':
         return this.getFullState()
