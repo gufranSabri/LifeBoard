@@ -3,7 +3,8 @@ import { X } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import type { TimelineCheckpoint } from '@renderer/state/boardStore'
 import { useBoardStore } from '@renderer/state/boardStore'
-import { selectTodoRefs } from '@renderer/state/timelineSelectors'
+import { selectTodoRefs, type TodoRef } from '@renderer/state/timelineSelectors'
+import { TodoLinkPicker } from './TodoLinkPicker'
 import styles from './TimelineRow.module.css'
 
 interface EditCheckpointDialogProps {
@@ -14,8 +15,6 @@ interface EditCheckpointDialogProps {
   siblingCheckpoints: TimelineCheckpoint[]
   onClose: () => void
 }
-
-const NO_LINK = ''
 
 // Collects every checkpoint id reachable by walking DOWN from `rootId`
 // (i.e. its full subtree) — these are exactly the ids that can't legally
@@ -54,13 +53,17 @@ export function EditCheckpointDialog({
 
   const [name, setName] = useState(checkpoint.name)
   const [date, setDate] = useState(() => format(parseISO(checkpoint.date), 'yyyy-MM-dd'))
-  const [linkKey, setLinkKey] = useState(
-    checkpoint.linkedTodo ? `${checkpoint.linkedTodo.itemId}::${checkpoint.linkedTodo.nodeId}` : NO_LINK
-  )
   const [parentId, setParentId] = useState(checkpoint.parentId ?? '')
   const [submitting, setSubmitting] = useState(false)
 
   const todoRefs = useMemo(() => selectTodoRefs(items, boards), [items, boards])
+  const [linkedTodo, setLinkedTodo] = useState<TodoRef | null>(() =>
+    checkpoint.linkedTodo
+      ? (todoRefs.find(
+          (ref) => ref.itemId === checkpoint.linkedTodo!.itemId && ref.nodeId === checkpoint.linkedTodo!.nodeId
+        ) ?? null)
+      : null
+  )
 
   // A checkpoint can't become its own parent, and can't move under one of
   // its own descendants (that would create a cycle) — the store enforces
@@ -77,12 +80,11 @@ export function EditCheckpointDialog({
     const trimmed = name.trim()
     if (!trimmed || submitting) return
     setSubmitting(true)
-    const [itemId, nodeId] = linkKey ? linkKey.split('::') : [undefined, undefined]
     try {
       await updateCheckpoint(checkpoint.id, {
         name: trimmed,
         date,
-        linkedTodo: itemId && nodeId ? { itemId, nodeId } : null,
+        linkedTodo: linkedTodo ? { itemId: linkedTodo.itemId, nodeId: linkedTodo.nodeId } : null,
         parentId: parentId || undefined
       })
       onClose()
@@ -139,18 +141,7 @@ export function EditCheckpointDialog({
 
         <label className={styles.dialogLabel}>
           Linked to-do (optional)
-          <select
-            className={styles.dialogInput}
-            value={linkKey}
-            onChange={(e) => setLinkKey(e.target.value)}
-          >
-            <option value={NO_LINK}>No link</option>
-            {todoRefs.map((ref) => (
-              <option key={`${ref.itemId}::${ref.nodeId}`} value={`${ref.itemId}::${ref.nodeId}`}>
-                {ref.boardName} · {ref.itemName} · {ref.nodeText || '(untitled)'}
-              </option>
-            ))}
-          </select>
+          <TodoLinkPicker todoRefs={todoRefs} value={linkedTodo} onChange={setLinkedTodo} />
         </label>
 
         <div className={styles.dialogActions}>

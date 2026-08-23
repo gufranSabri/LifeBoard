@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { format } from 'date-fns'
 import { useBoardStore } from '@renderer/state/boardStore'
-import { selectTodoRefs } from '@renderer/state/timelineSelectors'
+import { selectTodoRefs, type TodoRef } from '@renderer/state/timelineSelectors'
+import { TodoLinkPicker } from './TodoLinkPicker'
 import styles from './TimelineRow.module.css'
 
 interface AddCheckpointDialogProps {
@@ -11,8 +12,6 @@ interface AddCheckpointDialogProps {
   parentName: string
   onClose: () => void
 }
-
-const NO_LINK = ''
 
 // Inline form for adding a checkpoint after a given parent — name, date
 // (defaults today), and an optional read-only link to any to-do node across
@@ -29,7 +28,7 @@ export function AddCheckpointDialog({
 
   const [name, setName] = useState('')
   const [date, setDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
-  const [linkKey, setLinkKey] = useState(NO_LINK)
+  const [linkedTodo, setLinkedTodo] = useState<TodoRef | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const todoRefs = useMemo(() => selectTodoRefs(items, boards), [items, boards])
@@ -39,14 +38,13 @@ export function AddCheckpointDialog({
     const trimmed = name.trim()
     if (!trimmed || submitting) return
     setSubmitting(true)
-    const [itemId, nodeId] = linkKey ? linkKey.split('::') : [undefined, undefined]
     try {
       await createCheckpoint({
         timelineId,
         name: trimmed,
         date,
         parentId,
-        linkedTodo: itemId && nodeId ? { itemId, nodeId } : null
+        linkedTodo: linkedTodo ? { itemId: linkedTodo.itemId, nodeId: linkedTodo.nodeId } : null
       })
       onClose()
     } finally {
@@ -87,18 +85,7 @@ export function AddCheckpointDialog({
 
         <label className={styles.dialogLabel}>
           Linked to-do (optional)
-          <select
-            className={styles.dialogInput}
-            value={linkKey}
-            onChange={(e) => setLinkKey(e.target.value)}
-          >
-            <option value={NO_LINK}>No link</option>
-            {todoRefs.map((ref) => (
-              <option key={`${ref.itemId}::${ref.nodeId}`} value={`${ref.itemId}::${ref.nodeId}`}>
-                {ref.boardName} · {ref.itemName} · {ref.nodeText || '(untitled)'}
-              </option>
-            ))}
-          </select>
+          <TodoLinkPicker todoRefs={todoRefs} value={linkedTodo} onChange={setLinkedTodo} />
         </label>
 
         <div className={styles.dialogActions}>
