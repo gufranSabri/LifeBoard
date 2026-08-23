@@ -207,7 +207,12 @@ interface BoardState {
   }) => Promise<TimelineCheckpoint>
   updateCheckpoint: (
     id: string,
-    patch: { name?: string; date?: string; linkedTodo?: { itemId: string; nodeId: string } | null }
+    patch: {
+      name?: string
+      date?: string
+      linkedTodo?: { itemId: string; nodeId: string } | null
+      parentId?: string
+    }
   ) => Promise<void>
   deleteCheckpoint: (id: string) => Promise<void>
 }

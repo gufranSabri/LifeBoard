@@ -8,17 +8,46 @@ import styles from './TimelineRow.module.css'
 
 interface EditCheckpointDialogProps {
   checkpoint: TimelineCheckpoint
+  /** Every checkpoint in the same timeline — needed to build the "move
+   * under" parent picker and to exclude invalid targets (itself and its own
+   * descendants), mirroring the store's own cycle guard. */
+  siblingCheckpoints: TimelineCheckpoint[]
   onClose: () => void
 }
 
 const NO_LINK = ''
 
+// Collects every checkpoint id reachable by walking DOWN from `rootId`
+// (i.e. its full subtree) — these are exactly the ids that can't legally
+// become `rootId`'s new parent, since doing so would create a cycle.
+function descendantIds(checkpoints: TimelineCheckpoint[], rootId: string): Set<string> {
+  const childrenByParent = new Map<string, TimelineCheckpoint[]>()
+  for (const c of checkpoints) {
+    if (c.parentId === null) continue
+    const list = childrenByParent.get(c.parentId) ?? []
+    list.push(c)
+    childrenByParent.set(c.parentId, list)
+  }
+  const out = new Set<string>()
+  const stack = [...(childrenByParent.get(rootId) ?? [])]
+  while (stack.length > 0) {
+    const node = stack.pop()!
+    out.add(node.id)
+    stack.push(...(childrenByParent.get(node.id) ?? []))
+  }
+  return out
+}
+
 // Same fields as AddCheckpointDialog, pre-filled from the checkpoint being
 // edited and writing through updateCheckpoint instead of createCheckpoint.
 // Never rendered for the Start checkpoint — CheckpointNode omits the edit
-// affordance there since Start's date/link are fixed invariants enforced
-// by the store (see updateCheckpoint's isStart branch).
-export function EditCheckpointDialog({ checkpoint, onClose }: EditCheckpointDialogProps): JSX.Element {
+// affordance there since Start's date/link/parent are fixed invariants
+// enforced by the store (see updateCheckpoint's isStart branch).
+export function EditCheckpointDialog({
+  checkpoint,
+  siblingCheckpoints,
+  onClose
+}: EditCheckpointDialogProps): JSX.Element {
   const items = useBoardStore((s) => s.items)
   const boards = useBoardStore((s) => s.boards)
   const updateCheckpoint = useBoardStore((s) => s.updateCheckpoint)
@@ -28,9 +57,20 @@ export function EditCheckpointDialog({ checkpoint, onClose }: EditCheckpointDial
   const [linkKey, setLinkKey] = useState(
     checkpoint.linkedTodo ? `${checkpoint.linkedTodo.itemId}::${checkpoint.linkedTodo.nodeId}` : NO_LINK
   )
+  const [parentId, setParentId] = useState(checkpoint.parentId ?? '')
   const [submitting, setSubmitting] = useState(false)
 
   const todoRefs = useMemo(() => selectTodoRefs(items, boards), [items, boards])
+
+  // A checkpoint can't become its own parent, and can't move under one of
+  // its own descendants (that would create a cycle) — the store enforces
+  // this too, but excluding those options here means the picker never even
+  // offers an invalid move.
+  const invalidParentIds = useMemo(
+    () => new Set([checkpoint.id, ...descendantIds(siblingCheckpoints, checkpoint.id)]),
+    [siblingCheckpoints, checkpoint.id]
+  )
+  const parentOptions = siblingCheckpoints.filter((c) => !invalidParentIds.has(c.id))
 
   async function handleSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault()
@@ -42,7 +82,8 @@ export function EditCheckpointDialog({ checkpoint, onClose }: EditCheckpointDial
       await updateCheckpoint(checkpoint.id, {
         name: trimmed,
         date,
-        linkedTodo: itemId && nodeId ? { itemId, nodeId } : null
+        linkedTodo: itemId && nodeId ? { itemId, nodeId } : null,
+        parentId: parentId || undefined
       })
       onClose()
     } finally {
@@ -79,6 +120,21 @@ export function EditCheckpointDialog({ checkpoint, onClose }: EditCheckpointDial
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
+        </label>
+
+        <label className={styles.dialogLabel}>
+          Parent checkpoint
+          <select
+            className={styles.dialogInput}
+            value={parentId}
+            onChange={(e) => setParentId(e.target.value)}
+          >
+            {parentOptions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
         </label>
 
         <label className={styles.dialogLabel}>

@@ -35,16 +35,20 @@ function buildTree(checkpoints: TimelineCheckpoint[]): TreeNode | null {
   return build(root)
 }
 
-// Fixed per-node footprint used to lay out the tree — pills don't measure
-// their own rendered width for this (that would need a two-pass
-// measure-then-layout render), so every node reserves the same column
-// width/row height regardless of its label length.
-const COLUMN_WIDTH = 260
+// Fallback column width used only before real node widths have been
+// measured (first paint) — see the columnX computation below, which
+// otherwise derives each column's x-offset from the actual widest
+// rendered pill in the PREVIOUS column, not a constant. A constant offset
+// is what caused long labels to overlap their children: depth N+1 started
+// at a fixed x regardless of how wide depth N's pills actually rendered.
+const FALLBACK_COLUMN_WIDTH = 200
+const COLUMN_GAP = 56
 const ROW_HEIGHT = 64
 const NODE_HEIGHT = 34
 
 interface LaidOutNode {
   checkpoint: TimelineCheckpoint
+  depth: number
   x: number
   y: number // vertical center of the node
   children: LaidOutNode[]
@@ -57,22 +61,34 @@ interface LaidOutNode {
 // sibling subtrees have very different sizes — unlike the old flat
 // BFS-generation columns, where every node at a given depth shared one
 // column with no positional link back to its specific parent.
-function layout(node: TreeNode, depth: number, rowCursor: { next: number }): LaidOutNode {
+//
+// `columnX` maps depth -> x-offset for that column, derived from measured
+// widths (see the effect below) rather than a fixed multiple of depth, so a
+// long label in one column pushes every later column further right instead
+// of being overlapped by it.
+function layout(
+  node: TreeNode,
+  depth: number,
+  rowCursor: { next: number },
+  columnX: (depth: number) => number
+): LaidOutNode {
   if (node.children.length === 0) {
     const row = rowCursor.next++
     return {
       checkpoint: node.checkpoint,
-      x: depth * COLUMN_WIDTH,
+      depth,
+      x: columnX(depth),
       y: row * ROW_HEIGHT + ROW_HEIGHT / 2,
       children: []
     }
   }
-  const laidOutChildren = node.children.map((child) => layout(child, depth + 1, rowCursor))
+  const laidOutChildren = node.children.map((child) => layout(child, depth + 1, rowCursor, columnX))
   const firstY = laidOutChildren[0]!.y
   const lastY = laidOutChildren[laidOutChildren.length - 1]!.y
   return {
     checkpoint: node.checkpoint,
-    x: depth * COLUMN_WIDTH,
+    depth,
+    x: columnX(depth),
     y: (firstY + lastY) / 2,
     children: laidOutChildren
   }
@@ -146,34 +162,66 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
 
   const tree = useMemo(() => buildTree(timeline.checkpoints), [timeline.checkpoints])
 
-  const laidOut = useMemo(() => (tree ? layout(tree, 0, { next: 0 }) : null), [tree])
+  // Each pill auto-sizes to its own label (see .node's white-space: nowrap),
+  // so column x-offsets can't be a fixed multiple of depth — a long label
+  // in column N would overlap column N+1. Instead: lay out once with a
+  // fallback column width to get something on screen immediately, measure
+  // every node's actual rendered width, then re-derive columnX from the
+  // widest node in each column and lay out again with real offsets. This
+  // settles after one extra frame; the fallback pass never lingers long
+  // enough to be visible as a jump.
+  const nodeElRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const [nodeWidths, setNodeWidths] = useState<Map<string, number>>(new Map())
+
+  const fallbackColumnX = useMemo(() => (depth: number) => depth * (FALLBACK_COLUMN_WIDTH + COLUMN_GAP), [])
+
+  const provisional = useMemo(
+    () => (tree ? layout(tree, 0, { next: 0 }, fallbackColumnX) : null),
+    [tree, fallbackColumnX]
+  )
+  const provisionalNodes = useMemo(() => (provisional ? flatten(provisional) : []), [provisional])
+
+  const columnX = useMemo(() => {
+    const widthByDepth = new Map<number, number>()
+    for (const node of provisionalNodes) {
+      const measured = nodeWidths.get(node.checkpoint.id) ?? FALLBACK_COLUMN_WIDTH
+      widthByDepth.set(node.depth, Math.max(widthByDepth.get(node.depth) ?? 0, measured))
+    }
+    const maxDepth = provisionalNodes.reduce((m, n) => Math.max(m, n.depth), 0)
+    const offsets: number[] = [0]
+    for (let d = 1; d <= maxDepth; d++) {
+      const prevWidth = widthByDepth.get(d - 1) ?? FALLBACK_COLUMN_WIDTH
+      offsets.push(offsets[d - 1]! + prevWidth + COLUMN_GAP)
+    }
+    return (depth: number) => offsets[depth] ?? depth * (FALLBACK_COLUMN_WIDTH + COLUMN_GAP)
+  }, [provisionalNodes, nodeWidths])
+
+  const laidOut = useMemo(() => (tree ? layout(tree, 0, { next: 0 }, columnX) : null), [tree, columnX])
   const nodes = useMemo(() => (laidOut ? flatten(laidOut) : []), [laidOut])
   const edges = useMemo(() => (laidOut ? collectEdges(laidOut) : []), [laidOut])
 
-  const maxDepth = nodes.reduce((max, n) => Math.max(max, n.x / COLUMN_WIDTH), 0)
   const rowCount = nodes.filter((n) => n.children.length === 0).length
-  const canvasWidth = (maxDepth + 1) * COLUMN_WIDTH
+  const maxDepth = nodes.reduce((m, n) => Math.max(m, n.depth), 0)
+  const widestAtMaxDepth = nodes
+    .filter((n) => n.depth === maxDepth)
+    .reduce((w, n) => Math.max(w, nodeWidths.get(n.checkpoint.id) ?? FALLBACK_COLUMN_WIDTH), 0)
+  const canvasWidth =
+    nodes.length > 0
+      ? Math.max(...nodes.map((n) => n.x)) + widestAtMaxDepth
+      : FALLBACK_COLUMN_WIDTH
   const canvasHeight = Math.max(rowCount * ROW_HEIGHT, ROW_HEIGHT)
 
-  // Each pill auto-sizes to its own label (see .node's white-space: nowrap),
-  // so a fixed "column width minus some margin" guess for where a
-  // connector should start would either float in empty space past a short
-  // label or get swallowed by a long one. Measuring the actual rendered
-  // width per node and keying edge start-points off THAT is what makes the
-  // line always leave from the parent pill's real right edge.
-  const nodeElRefs = useRef<Map<string, HTMLDivElement>>(new Map())
-  const [nodeWidths, setNodeWidths] = useState<Map<string, number>>(new Map())
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       const next = new Map<string, number>()
-      for (const node of nodes) {
+      for (const node of provisionalNodes) {
         const el = nodeElRefs.current.get(node.checkpoint.id)
         if (el) next.set(node.checkpoint.id, el.getBoundingClientRect().width)
       }
       setNodeWidths(next)
     })
     return () => cancelAnimationFrame(raf)
-  }, [nodes])
+  }, [provisionalNodes])
 
   async function commitRename(): Promise<void> {
     const trimmed = editingName?.trim()
@@ -291,7 +339,11 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
       )}
 
       {editingCheckpoint && (
-        <EditCheckpointDialog checkpoint={editingCheckpoint} onClose={() => setEditingCheckpoint(null)} />
+        <EditCheckpointDialog
+          checkpoint={editingCheckpoint}
+          siblingCheckpoints={timeline.checkpoints}
+          onClose={() => setEditingCheckpoint(null)}
+        />
       )}
     </div>
   )

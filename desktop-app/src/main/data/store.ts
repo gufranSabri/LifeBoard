@@ -329,19 +329,47 @@ class BoardStore {
 
   updateCheckpoint(
     id: string,
-    patch: { name?: string; date?: string; linkedTodo?: { itemId: string; nodeId: string } | null }
+    patch: {
+      name?: string
+      date?: string
+      linkedTodo?: { itemId: string; nodeId: string } | null
+      parentId?: string
+    }
   ): TimelineCheckpoint {
     for (const timeline of this.board.timelines) {
       const checkpoint = timeline.checkpoints.find((c) => c.id === id)
       if (!checkpoint) continue
-      // The Start checkpoint's date/link are fixed invariants (today, no
-      // link) — only its containing timeline can be renamed, not Start
-      // itself in isolation, so patches to it are silently limited to name.
+      // The Start checkpoint's date/link/parent are fixed invariants (today,
+      // no link, root of the tree) — only its containing timeline can be
+      // renamed, not Start itself in isolation, so patches to it are
+      // silently limited to name.
       const isStart = checkpoint.parentId === null
+
+      let nextParentId = checkpoint.parentId
+      if (!isStart && patch.parentId !== undefined && patch.parentId !== checkpoint.parentId) {
+        if (patch.parentId === id) {
+          throw new Error('A checkpoint cannot be its own parent')
+        }
+        const newParent = timeline.checkpoints.find((c) => c.id === patch.parentId)
+        if (!newParent) throw new Error(`Parent checkpoint not found: ${patch.parentId}`)
+        // Re-parenting under one of this checkpoint's own descendants would
+        // create a cycle — walk up from the proposed parent and reject if
+        // it passes through the checkpoint being moved.
+        let cursor: string | null = newParent.id
+        while (cursor !== null) {
+          if (cursor === id) {
+            throw new Error('Cannot move a checkpoint under its own descendant')
+          }
+          cursor = timeline.checkpoints.find((c) => c.id === cursor)?.parentId ?? null
+        }
+        nextParentId = patch.parentId
+      }
+
       Object.assign(checkpoint, {
         name: patch.name ?? checkpoint.name,
         date: isStart ? checkpoint.date : (patch.date ?? checkpoint.date),
-        linkedTodo: isStart ? null : (patch.linkedTodo ?? checkpoint.linkedTodo)
+        linkedTodo: isStart ? null : (patch.linkedTodo ?? checkpoint.linkedTodo),
+        parentId: nextParentId
       })
       this.scheduleBoardWrite()
       this.emit({ scope: 'timeline', id: timeline.id, boardId: timeline.id })
