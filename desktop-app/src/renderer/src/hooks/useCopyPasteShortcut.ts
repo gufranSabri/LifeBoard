@@ -44,13 +44,14 @@ export function useCopyPasteShortcut(boardId: string, isActive: boolean): void {
         const { selectedItemIds, deselectAll } = useUiStore.getState()
         if (selectedItemIds.length === 0) return
         const { items } = useBoardStore.getState()
-        // Board pills are excluded: a pill IS its linked board, so a
-        // "copy" would either fork the board (two pills, one board — the
-        // pill is a shortcut, not a container) or silently alias it. Neither
-        // is what copy/paste means elsewhere, so the operation is skipped
-        // rather than given a surprising meaning.
+        // Board and timeline pills are excluded: a pill IS its linked
+        // Board/Timeline, so a "copy" would either fork the record (two
+        // pills, one Board/Timeline — the pill is a shortcut, not a
+        // container) or silently alias it. Neither is what copy/paste means
+        // elsewhere, so the operation is skipped rather than given a
+        // surprising meaning.
         const selected = items.filter(
-          (i) => selectedItemIds.includes(i.id) && i.type !== 'board'
+          (i) => selectedItemIds.includes(i.id) && i.type !== 'board' && i.type !== 'timeline'
         )
         if (selected.length === 0) return
         e.preventDefault()

@@ -3,6 +3,7 @@ import {
   StickyNote,
   Type,
   FolderKanban,
+  GitBranch,
   ListChecks,
   Pencil,
   Check,
@@ -32,21 +33,24 @@ const TYPE_ICON: Record<Item['type'], typeof StickyNote> = {
   postit: StickyNote,
   text: Type,
   todo: ListChecks,
-  board: FolderKanban
+  board: FolderKanban,
+  timeline: GitBranch
 }
 
 const TYPE_LABEL: Record<Item['type'], string> = {
   postit: 'Post-it',
   text: 'Text',
   todo: 'To-do List',
-  board: 'Board'
+  board: 'Board',
+  timeline: 'Timeline'
 }
 
 // Lists every item on the CURRENTLY ACTIVE canvas tab's board — clicking
 // an entry pans the canvas to center on that item and selects it. Every
-// type can be renamed inline here, including board pills: a pill has no
-// `name` of its own (its label IS the linked Board's name), so that case is
-// routed to renameBoard instead of updateItem — see commitEditing.
+// type can be renamed inline here, including board and timeline pills:
+// neither has a `name` of its own (its label IS the linked Board's/
+// Timeline's name), so those cases route to renameBoard/renameTimeline
+// instead of updateItem — see commitEditing.
 //
 // Rows can also be dragged to reorder and to nest under one another, the
 // same gesture the to-do list uses. That nesting is purely an outline for
@@ -54,9 +58,11 @@ const TYPE_LABEL: Record<Item['type'], string> = {
 export function CanvasElementList({ boardId }: Props): JSX.Element {
   const items = useBoardStore((s) => s.items)
   const boards = useBoardStore((s) => s.boards)
+  const timelines = useBoardStore((s) => s.timelines)
   const updateItem = useBoardStore((s) => s.updateItem)
   const updateItems = useBoardStore((s) => s.updateItems)
   const renameBoard = useBoardStore((s) => s.renameBoard)
+  const renameTimeline = useBoardStore((s) => s.renameTimeline)
   const requestFocusItem = useUiStore((s) => s.requestFocusItem)
   const selectItem = useUiStore((s) => s.selectItem)
   const selectedItemIds = useUiStore((s) => s.selectedItemIds)
@@ -92,6 +98,9 @@ export function CanvasElementList({ boardId }: Props): JSX.Element {
     if (item.type === 'board') {
       return boards.find((s) => s.id === item.linkedBoardId)?.name ?? '(deleted board)'
     }
+    if (item.type === 'timeline') {
+      return timelines.find((t) => t.id === item.linkedTimelineId)?.name ?? '(deleted timeline)'
+    }
     return item.name
   }
 
@@ -109,6 +118,8 @@ export function CanvasElementList({ boardId }: Props): JSX.Element {
       // `name` onto the item instead would silently do nothing visible.
       if (item?.type === 'board') {
         await renameBoard(item.linkedBoardId, trimmed)
+      } else if (item?.type === 'timeline') {
+        await renameTimeline(item.linkedTimelineId, trimmed)
       } else {
         await updateItem(editingId, { name: trimmed })
       }

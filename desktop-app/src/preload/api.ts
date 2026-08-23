@@ -37,7 +37,8 @@ export const lifeboardApi = {
   },
   timelines: {
     list: () => invoke<any[]>('lifeboard:timelines:list'),
-    create: (name: string) => invoke<any>('lifeboard:timelines:create', name),
+    create: (name: string, boardId: string) =>
+      invoke<any>('lifeboard:timelines:create', name, boardId),
     rename: (id: string, name: string) => invoke<void>('lifeboard:timelines:rename', id, name),
     delete: (id: string) => invoke<void>('lifeboard:timelines:delete', id)
   },

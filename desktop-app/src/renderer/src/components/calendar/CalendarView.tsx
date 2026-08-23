@@ -12,23 +12,31 @@ import {
   subMonths,
   parseISO
 } from 'date-fns'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, GitBranch } from 'lucide-react'
 import type { DeadlineRef } from '@renderer/state/boardStore'
-import { useUiStore } from '@renderer/state/uiStore'
+import type { CheckpointRef } from '@renderer/state/timelineSelectors'
+import { useUiStore, TIMELINE_TAB_ID } from '@renderer/state/uiStore'
 import { useDeadlines } from '@renderer/hooks/useDeadlines'
+import { useCheckpointRefs } from '@renderer/hooks/useCheckpointRefs'
 import styles from './CalendarView.module.css'
 
 const PRIORITY_DOT_LIMIT = 3
 
 // Board-wide deadline calendar — every deadline from every to-do item in
-// every board, plotted on the day it falls. Clicking a day opens a
-// popover listing that day's deadlines; clicking one switches to (or
-// opens) that item's board tab and focuses/selects it on canvas.
+// every board, plus every timeline checkpoint (a visually distinct diamond
+// marker, since the two are different concepts), plotted on the day each
+// falls. Clicking a day opens a popover listing that day's items; clicking
+// a deadline switches to (or opens) that item's board tab and
+// focuses/selects it on canvas, while clicking a checkpoint opens
+// TimelineBoard scrolled/highlighted to that timeline.
 export function CalendarView(): JSX.Element {
-  // Derived from items, so canvas edits show up here immediately.
+  // Derived from items/timelines, so canvas/timeline edits show up here
+  // immediately.
   const deadlines = useDeadlines()
+  const checkpoints = useCheckpointRefs()
   const openTab = useUiStore((s) => s.openTab)
   const requestFocusItem = useUiStore((s) => s.requestFocusItem)
+  const requestFocusTimeline = useUiStore((s) => s.requestFocusTimeline)
 
   const [monthCursor, setMonthCursor] = useState(() => new Date())
   const [openDay, setOpenDay] = useState<string | null>(null)
@@ -47,9 +55,23 @@ export function CalendarView(): JSX.Element {
     byDay.set(key, list)
   }
 
+  const byDayCheckpoints = new Map<string, CheckpointRef[]>()
+  for (const c of checkpoints) {
+    const key = format(parseISO(c.date), 'yyyy-MM-dd')
+    const list = byDayCheckpoints.get(key) ?? []
+    list.push(c)
+    byDayCheckpoints.set(key, list)
+  }
+
   function jumpTo(ref: DeadlineRef): void {
     openTab(ref.boardId)
     requestFocusItem(ref.itemId)
+    setOpenDay(null)
+  }
+
+  function jumpToCheckpoint(ref: CheckpointRef): void {
+    openTab(TIMELINE_TAB_ID)
+    requestFocusTimeline(ref.timelineId)
     setOpenDay(null)
   }
 
@@ -80,6 +102,8 @@ export function CalendarView(): JSX.Element {
         {days.map((day) => {
           const key = format(day, 'yyyy-MM-dd')
           const dayDeadlines = byDay.get(key) ?? []
+          const dayCheckpoints = byDayCheckpoints.get(key) ?? []
+          const hasAny = dayDeadlines.length > 0 || dayCheckpoints.length > 0
           const inMonth = isSameMonth(day, monthCursor)
           const isOpen = openDay === key
 
@@ -87,16 +111,22 @@ export function CalendarView(): JSX.Element {
             <div
               key={key}
               className={`${styles.cell} ${!inMonth ? styles.cellDimmed : ''} ${isToday(day) ? styles.cellToday : ''}`}
-              onClick={() => dayDeadlines.length > 0 && setOpenDay(isOpen ? null : key)}
+              onClick={() => hasAny && setOpenDay(isOpen ? null : key)}
             >
               <span className={styles.dayNumber}>{format(day, 'd')}</span>
-              {dayDeadlines.length > 0 && (
+              {hasAny && (
                 <div className={styles.dots}>
                   {dayDeadlines.slice(0, PRIORITY_DOT_LIMIT).map((d) => (
                     <span key={d.deadlineId} className={`${styles.dot} ${d.done ? styles.dotDone : ''}`} />
                   ))}
-                  {dayDeadlines.length > PRIORITY_DOT_LIMIT && (
-                    <span className={styles.dotMore}>+{dayDeadlines.length - PRIORITY_DOT_LIMIT}</span>
+                  {dayCheckpoints.slice(0, PRIORITY_DOT_LIMIT).map((c) => (
+                    <span key={c.checkpointId} className={styles.checkpointMarker} />
+                  ))}
+                  {dayDeadlines.length + dayCheckpoints.length >
+                    PRIORITY_DOT_LIMIT * 2 && (
+                    <span className={styles.dotMore}>
+                      +{dayDeadlines.length + dayCheckpoints.length - PRIORITY_DOT_LIMIT * 2}
+                    </span>
                   )}
                 </div>
               )}
@@ -111,6 +141,17 @@ export function CalendarView(): JSX.Element {
                       <span className={styles.popoverMeta}>{d.itemName}</span>
                     </button>
                   ))}
+                  {dayCheckpoints.map((c) => (
+                    <button
+                      key={c.checkpointId}
+                      className={styles.popoverRow}
+                      onClick={() => jumpToCheckpoint(c)}
+                    >
+                      <GitBranch size={11} className={styles.popoverCheckpointIcon} />
+                      <span className={styles.popoverText}>{c.name || '(untitled checkpoint)'}</span>
+                      <span className={styles.popoverMeta}>{c.timelineName}</span>
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -119,7 +160,8 @@ export function CalendarView(): JSX.Element {
       </div>
 
       <div className={styles.footer}>
-        {deadlines.length} deadline{deadlines.length === 1 ? '' : 's'} across the board
+        {deadlines.length} deadline{deadlines.length === 1 ? '' : 's'} · {checkpoints.length} checkpoint
+        {checkpoints.length === 1 ? '' : 's'} across the board
       </div>
     </div>
   )

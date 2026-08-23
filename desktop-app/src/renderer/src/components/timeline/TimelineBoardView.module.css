@@ -25,54 +25,38 @@
   color: var(--lb-text-primary);
 }
 
-.newTimelineForm {
+/* Board filter — same look as Dashboard's DayTodoPanel filter
+   (components/dashboard/Dashboard.module.css's .boardFilter/.boardSelect),
+   duplicated here since CSS Modules classes aren't shareable across files. */
+.boardFilter {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.newTimelineInput {
+.boardFilterIcon {
+  flex-shrink: 0;
+  color: var(--lb-text-disabled);
+}
+
+.boardSelect {
+  min-width: 160px;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 6px;
   background: var(--lb-bg-input);
-  border: 1px solid var(--lb-border-strong);
-  border-radius: var(--lb-radius-sm);
-  color: var(--lb-text-primary);
-  font-size: 12px;
-  min-width: 180px;
-}
-
-.newTimelineButton {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  background: var(--lb-accent);
-  border: none;
-  border-radius: var(--lb-radius-sm);
-  color: var(--lb-text-inverse);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.newTimelineButton:hover {
-  background: var(--lb-accent-hover);
-}
-
-.newTimelineCancel {
-  height: 28px;
-  padding: 0 10px;
-  background: var(--lb-bg-elevated);
   border: 1px solid var(--lb-border-subtle);
   border-radius: var(--lb-radius-sm);
-  color: var(--lb-text-secondary);
-  font-size: 12px;
+  color: var(--lb-text-primary);
+  font-size: 12.5px;
+  outline: none;
 }
 
-.newTimelineCancel:hover {
-  background: var(--lb-bg-hover);
-  color: var(--lb-text-primary);
+.boardSelect:hover {
+  border-color: var(--lb-border-strong);
+}
+
+.boardSelect:focus {
+  border-color: var(--lb-accent);
 }
 
 .rows {

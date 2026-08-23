@@ -85,6 +85,19 @@ export const BoardLinkItemSchema = z.object({
 })
 export type BoardLinkItem = z.infer<typeof BoardLinkItemSchema>
 
+// A pill linking to a Timeline — same two-entry-points relationship as a
+// board-link pill has with its Board (sidebar list, or a pill on some
+// board's canvas). Placing this item is the only way a Timeline is
+// created: it auto-creates the Timeline, and deleting either cascades to
+// the other. No status dot (that's board-specific); visually distinct from
+// BoardLinkNode so the two pill types can't be confused at a glance.
+export const TimelineLinkItemSchema = z.object({
+  ...BaseItemFields,
+  type: z.literal('timeline'),
+  linkedTimelineId: z.string()
+})
+export type TimelineLinkItem = z.infer<typeof TimelineLinkItemSchema>
+
 // A single node in a to-do list's tree — unlimited nesting depth, each node
 // can have its own deadline (at most one) and its own children (also
 // TodoNodes, recursively). `done` cascades: checking/unchecking a node
@@ -149,6 +162,7 @@ export const ItemSchema = z.discriminatedUnion('type', [
   TextItemSchema,
   PostItItemSchema,
   BoardLinkItemSchema,
+  TimelineLinkItemSchema,
   TodoListItemSchema
 ])
 export type Item = z.infer<typeof ItemSchema>
@@ -201,6 +215,11 @@ export type TimelineCheckpoint = z.infer<typeof TimelineCheckpointSchema>
 
 export const TimelineSchema = z.object({
   id: z.string(),
+  // The board its canvas link item lives on — set once at creation from
+  // that item's boardId, same as any other item. Not re-derived from
+  // `items` at read time, so a timeline's board stays stable even if its
+  // pill is later moved or briefly missing.
+  boardId: z.string(),
   name: z.string(),
   order: z.number(),
   createdAt: z.string(),

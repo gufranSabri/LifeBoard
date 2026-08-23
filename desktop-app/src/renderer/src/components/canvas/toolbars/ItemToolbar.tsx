@@ -1,4 +1,4 @@
-import { Type, StickyNote, ListChecks, FolderKanban } from 'lucide-react'
+import { Type, StickyNote, ListChecks, GitBranch, FolderKanban } from 'lucide-react'
 import { useUiStore } from '@renderer/state/uiStore'
 import styles from './Toolbar.module.css'
 
@@ -6,6 +6,7 @@ const TOOLS = [
   { itemType: 'text' as const, label: 'Text', icon: Type, enabled: true },
   { itemType: 'postit' as const, label: 'Post-it Note', icon: StickyNote, enabled: true },
   { itemType: 'todo' as const, label: 'To-do List', icon: ListChecks, enabled: true },
+  { itemType: 'timeline' as const, label: 'Timeline', icon: GitBranch, enabled: true },
   { itemType: 'board' as const, label: 'Board', icon: FolderKanban, enabled: true }
 ]
 
@@ -26,7 +27,10 @@ export function ItemToolbar(): JSX.Element {
               setArmedTool(
                 isActive
                   ? null
-                  : { kind: 'item', itemType: itemType as 'text' | 'postit' | 'todo' | 'board' }
+                  : {
+                      kind: 'item',
+                      itemType: itemType as 'text' | 'postit' | 'todo' | 'board' | 'timeline'
+                    }
               )
             }
             title={label}

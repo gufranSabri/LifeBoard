@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Pencil, Trash2, X } from 'lucide-react'
 import type { Timeline, TimelineCheckpoint } from '@renderer/state/boardStore'
 import { useBoardStore } from '@renderer/state/boardStore'
+import { useUiStore } from '@renderer/state/uiStore'
 import { selectTodoRefs } from '@renderer/state/timelineSelectors'
 import { CheckpointNode } from './CheckpointNode'
 import { AddCheckpointDialog } from './AddCheckpointDialog'
+import { EditCheckpointDialog } from './EditCheckpointDialog'
 import styles from './TimelineRow.module.css'
 
 interface TimelineRowProps {
@@ -33,11 +35,83 @@ function buildTree(checkpoints: TimelineCheckpoint[]): TreeNode | null {
   return build(root)
 }
 
+// Fixed per-node footprint used to lay out the tree — pills don't measure
+// their own rendered width for this (that would need a two-pass
+// measure-then-layout render), so every node reserves the same column
+// width/row height regardless of its label length.
+const COLUMN_WIDTH = 260
+const ROW_HEIGHT = 64
+const NODE_HEIGHT = 34
+
+interface LaidOutNode {
+  checkpoint: TimelineCheckpoint
+  x: number
+  y: number // vertical center of the node
+  children: LaidOutNode[]
+}
+
+// Classic node-link layout: each leaf takes one row; a parent is centered on
+// the vertical span of its children's subtrees (recursively), so a node's Y
+// always sits between the Y of its first and last child. This is what makes
+// each connector line visually point at the correct parent even when
+// sibling subtrees have very different sizes — unlike the old flat
+// BFS-generation columns, where every node at a given depth shared one
+// column with no positional link back to its specific parent.
+function layout(node: TreeNode, depth: number, rowCursor: { next: number }): LaidOutNode {
+  if (node.children.length === 0) {
+    const row = rowCursor.next++
+    return {
+      checkpoint: node.checkpoint,
+      x: depth * COLUMN_WIDTH,
+      y: row * ROW_HEIGHT + ROW_HEIGHT / 2,
+      children: []
+    }
+  }
+  const laidOutChildren = node.children.map((child) => layout(child, depth + 1, rowCursor))
+  const firstY = laidOutChildren[0]!.y
+  const lastY = laidOutChildren[laidOutChildren.length - 1]!.y
+  return {
+    checkpoint: node.checkpoint,
+    x: depth * COLUMN_WIDTH,
+    y: (firstY + lastY) / 2,
+    children: laidOutChildren
+  }
+}
+
+function flatten(node: LaidOutNode, out: LaidOutNode[] = []): LaidOutNode[] {
+  out.push(node)
+  for (const child of node.children) flatten(child, out)
+  return out
+}
+
+interface Edge {
+  fromId: string
+  fromX: number
+  fromY: number
+  toX: number
+  toY: number
+}
+
+function collectEdges(node: LaidOutNode, out: Edge[] = []): Edge[] {
+  for (const child of node.children) {
+    out.push({
+      fromId: node.checkpoint.id,
+      fromX: node.x,
+      fromY: node.y,
+      toX: child.x,
+      toY: child.y
+    })
+    collectEdges(child, out)
+  }
+  return out
+}
+
 // One timeline: an editable name above a horizontally-scrollable tree.
-// Generations lay out left-to-right as flex columns; siblings stack
-// vertically within a column and each connects up to its parent with a
-// simple SVG line, matching the branching (never merging) ASCII tree from
-// the spec.
+// Each checkpoint's parent is unambiguous by construction: nodes are
+// positioned by a real recursive layout (not a flat per-depth column), and
+// an SVG line is drawn for every parent→child edge using those exact
+// coordinates — so a checkpoint's line always originates at ITS parent, not
+// just "some node one column to the left".
 export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
   const items = useBoardStore((s) => s.items)
   const boards = useBoardStore((s) => s.boards)
@@ -46,6 +120,22 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
 
   const [editingName, setEditingName] = useState<string | null>(null)
   const [addingAfter, setAddingAfter] = useState<TimelineCheckpoint | null>(null)
+  const [editingCheckpoint, setEditingCheckpoint] = useState<TimelineCheckpoint | null>(null)
+
+  // Jump-to-timeline support: TimelineLinkNode's "Go" button and Calendar's
+  // checkpoint markers both open TIMELINE_TAB_ID then call
+  // requestFocusTimeline — since every timeline shares that one pseudo-tab,
+  // this is what actually scrolls the right row into view.
+  const timelineFocusRequest = useUiStore((s) => s.timelineFocusRequest)
+  const rowRef = useRef<HTMLDivElement>(null)
+  const [highlighted, setHighlighted] = useState(false)
+  useEffect(() => {
+    if (timelineFocusRequest?.timelineId !== timeline.id) return
+    rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setHighlighted(true)
+    const timer = setTimeout(() => setHighlighted(false), 1500)
+    return () => clearTimeout(timer)
+  }, [timelineFocusRequest, timeline.id])
 
   const todoRefs = useMemo(() => selectTodoRefs(items, boards), [items, boards])
   const todoRefByKey = useMemo(() => {
@@ -56,17 +146,34 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
 
   const tree = useMemo(() => buildTree(timeline.checkpoints), [timeline.checkpoints])
 
-  // Generations = BFS levels of the tree, each rendered as one column.
-  const generations = useMemo(() => {
-    if (!tree) return []
-    const levels: TreeNode[][] = []
-    let frontier = [tree]
-    while (frontier.length > 0) {
-      levels.push(frontier)
-      frontier = frontier.flatMap((n) => n.children)
-    }
-    return levels
-  }, [tree])
+  const laidOut = useMemo(() => (tree ? layout(tree, 0, { next: 0 }) : null), [tree])
+  const nodes = useMemo(() => (laidOut ? flatten(laidOut) : []), [laidOut])
+  const edges = useMemo(() => (laidOut ? collectEdges(laidOut) : []), [laidOut])
+
+  const maxDepth = nodes.reduce((max, n) => Math.max(max, n.x / COLUMN_WIDTH), 0)
+  const rowCount = nodes.filter((n) => n.children.length === 0).length
+  const canvasWidth = (maxDepth + 1) * COLUMN_WIDTH
+  const canvasHeight = Math.max(rowCount * ROW_HEIGHT, ROW_HEIGHT)
+
+  // Each pill auto-sizes to its own label (see .node's white-space: nowrap),
+  // so a fixed "column width minus some margin" guess for where a
+  // connector should start would either float in empty space past a short
+  // label or get swallowed by a long one. Measuring the actual rendered
+  // width per node and keying edge start-points off THAT is what makes the
+  // line always leave from the parent pill's real right edge.
+  const nodeElRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const [nodeWidths, setNodeWidths] = useState<Map<string, number>>(new Map())
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const next = new Map<string, number>()
+      for (const node of nodes) {
+        const el = nodeElRefs.current.get(node.checkpoint.id)
+        if (el) next.set(node.checkpoint.id, el.getBoundingClientRect().width)
+      }
+      setNodeWidths(next)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [nodes])
 
   async function commitRename(): Promise<void> {
     const trimmed = editingName?.trim()
@@ -75,7 +182,7 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
   }
 
   return (
-    <div className={styles.row}>
+    <div ref={rowRef} className={`${styles.row} ${highlighted ? styles.rowHighlighted : ''}`}>
       <div className={styles.rowHeader}>
         {editingName !== null ? (
           <div className={styles.editNameRow}>
@@ -120,25 +227,58 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
       </div>
 
       <div className={styles.tree}>
-        {generations.map((level, i) => (
-          <div key={i} className={styles.generation}>
-            {level.map((node) => (
-              <div key={node.checkpoint.id} className={styles.generationSlot}>
-                <CheckpointNode
-                  checkpoint={node.checkpoint}
-                  linkedTodo={
-                    node.checkpoint.linkedTodo
-                      ? (todoRefByKey.get(
-                          `${node.checkpoint.linkedTodo.itemId}::${node.checkpoint.linkedTodo.nodeId}`
-                        ) ?? null)
-                      : null
-                  }
-                  onAddChild={() => setAddingAfter(node.checkpoint)}
+        <div
+          className={styles.treeCanvas}
+          style={{ width: canvasWidth, height: canvasHeight }}
+        >
+          <svg className={styles.edgeLayer} width={canvasWidth} height={canvasHeight}>
+            {edges.map((edge, i) => {
+              // A gentle S-curve (cubic bezier, horizontal control offset)
+              // reads more clearly than a straight or elbow line once
+              // several siblings fan out to different rows. startX uses the
+              // PARENT's own measured width, plus its "add child" button
+              // just outside the pill, so the line always leaves from that
+              // specific node's actual right edge.
+              const parentWidth = nodeWidths.get(edge.fromId) ?? 140
+              const startX = edge.fromX + parentWidth + 14
+              const midX = (startX + edge.toX) / 2
+              const endX = edge.toX
+              return (
+                <path
+                  key={i}
+                  d={`M ${startX} ${edge.fromY} C ${midX} ${edge.fromY}, ${midX} ${edge.toY}, ${endX} ${edge.toY}`}
+                  fill="none"
+                  className={styles.edgePath}
                 />
-              </div>
-            ))}
-          </div>
-        ))}
+              )
+            })}
+          </svg>
+          {nodes.map((node) => (
+            <div
+              key={node.checkpoint.id}
+              ref={(el) => {
+                if (el) nodeElRefs.current.set(node.checkpoint.id, el)
+                else nodeElRefs.current.delete(node.checkpoint.id)
+              }}
+              className={styles.nodeSlot}
+              style={{ left: node.x, top: node.y - NODE_HEIGHT / 2 }}
+            >
+              <CheckpointNode
+                checkpoint={node.checkpoint}
+                linkedTodo={
+                  node.checkpoint.linkedTodo
+                    ? (todoRefByKey.get(
+                        `${node.checkpoint.linkedTodo.itemId}::${node.checkpoint.linkedTodo.nodeId}`
+                      ) ?? null)
+                    : null
+                }
+                hasChildren={node.children.length > 0}
+                onAddChild={() => setAddingAfter(node.checkpoint)}
+                onEdit={() => setEditingCheckpoint(node.checkpoint)}
+              />
+            </div>
+          ))}
+        </div>
       </div>
 
       {addingAfter && (
@@ -148,6 +288,10 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
           parentName={addingAfter.name}
           onClose={() => setAddingAfter(null)}
         />
+      )}
+
+      {editingCheckpoint && (
+        <EditCheckpointDialog checkpoint={editingCheckpoint} onClose={() => setEditingCheckpoint(null)} />
       )}
     </div>
   )

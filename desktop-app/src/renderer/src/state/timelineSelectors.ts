@@ -1,4 +1,4 @@
-import type { Item, Board, TodoNode } from './boardStore'
+import type { Item, Board, TodoNode, Timeline } from './boardStore'
 
 // A linkable to-do node, flattened across every to-do item in every board —
 // the picker list for attaching a checkpoint's optional read-only todo
@@ -57,4 +57,30 @@ export function resolveTodoRef(
   nodeId: string
 ): TodoRef | null {
   return selectTodoRefs(items, boards).find((r) => r.itemId === itemId && r.nodeId === nodeId) ?? null
+}
+
+// Every checkpoint across every timeline, flattened — the Calendar's second,
+// visually distinct marker type alongside todo deadlines (selectDeadlines).
+export interface CheckpointRef {
+  timelineId: string
+  timelineName: string
+  checkpointId: string
+  date: string
+  name: string
+}
+
+export function selectCheckpointRefs(timelines: Timeline[]): CheckpointRef[] {
+  const refs: CheckpointRef[] = []
+  for (const timeline of timelines) {
+    for (const checkpoint of timeline.checkpoints) {
+      refs.push({
+        timelineId: timeline.id,
+        timelineName: timeline.name,
+        checkpointId: checkpoint.id,
+        date: checkpoint.date,
+        name: checkpoint.name
+      })
+    }
+  }
+  return refs
 }

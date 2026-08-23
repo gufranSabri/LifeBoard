@@ -51,6 +51,11 @@ export interface BoardLinkItem extends BaseItem {
   activityStatus: BoardActivityStatus
 }
 
+export interface TimelineLinkItem extends BaseItem {
+  type: 'timeline'
+  linkedTimelineId: string
+}
+
 export type TodoRepeat = 'daily' | 'weekly' | 'monthly' | 'annually'
 
 export interface TodoDeadline {
@@ -112,13 +117,15 @@ export interface TimelineCheckpoint {
 
 export interface Timeline {
   id: string
+  // The board its canvas link item lives on — see TimelineLinkItem.
+  boardId: string
   name: string
   order: number
   createdAt: string
   checkpoints: TimelineCheckpoint[]
 }
 
-export type Item = TextItem | PostItItem | BoardLinkItem | TodoListItem
+export type Item = TextItem | PostItItem | BoardLinkItem | TimelineLinkItem | TodoListItem
 export type ItemType = Item['type']
 
 export type ConnectorStyle = 'straight' | 'elbow' | 'curved'
@@ -188,7 +195,7 @@ interface BoardState {
   // TimelineBoard.
   timelines: Timeline[]
   loadTimelines: () => Promise<void>
-  createTimeline: (name: string) => Promise<Timeline>
+  createTimeline: (name: string, boardId: string) => Promise<Timeline>
   renameTimeline: (id: string, name: string) => Promise<void>
   deleteTimeline: (id: string) => Promise<void>
   createCheckpoint: (input: {
@@ -309,6 +316,11 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       const boards = await window.lifeboard.boards.list()
       set({ boards })
     }
+    // Same reasoning for a timeline-link pill and its auto-created Timeline.
+    if (item.type === 'timeline') {
+      const timelines = await window.lifeboard.timelines.list()
+      set({ timelines })
+    }
     return item
   },
   updateItem: async (id, patch) => {
@@ -349,6 +361,10 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     if (deleted?.type === 'board') {
       await useBoardStore.getState().load()
     }
+    // Same reasoning for a timeline-link pill cascading into its Timeline.
+    if (deleted?.type === 'timeline') {
+      await useBoardStore.getState().load()
+    }
   },
 
   createConnector: async (boardId, fromItemId, toItemId, style) => {
@@ -377,8 +393,8 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   loadTimelines: async () => {
     set({ timelines: await window.lifeboard.timelines.list() })
   },
-  createTimeline: async (name) => {
-    const timeline = await window.lifeboard.timelines.create(name)
+  createTimeline: async (name, boardId) => {
+    const timeline = await window.lifeboard.timelines.create(name, boardId)
     set((s) => ({ timelines: [...s.timelines, timeline] }))
     return timeline
   },

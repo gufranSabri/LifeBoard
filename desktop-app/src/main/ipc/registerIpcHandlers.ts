@@ -55,7 +55,9 @@ export function registerIpcHandlers(): void {
   )
 
   handle('lifeboard:timelines:list', () => boardStore.listTimelines())
-  handle('lifeboard:timelines:create', (_e, name: string) => boardStore.createTimeline(name))
+  handle('lifeboard:timelines:create', (_e, name: string, boardId: string) =>
+    boardStore.createTimeline(name, boardId)
+  )
   handle('lifeboard:timelines:rename', (_e, id: string, name: string) =>
     boardStore.renameTimeline(id, name)
   )

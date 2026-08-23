@@ -25,7 +25,7 @@ export const PSEUDO_TAB_IDS: readonly string[] = [CALENDAR_TAB_ID, DASHBOARD_TAB
 //  - { kind: 'connector', style }: connector draw mode — click a source
 //    item, then a target item, to create a connector of that style
 export type ArmedTool =
-  | { kind: 'item'; itemType: 'text' | 'postit' | 'todo' | 'board' }
+  | { kind: 'item'; itemType: 'text' | 'postit' | 'todo' | 'board' | 'timeline' }
   | { kind: 'connector'; style: 'straight' | 'elbow' | 'curved' }
   | null
 
@@ -60,6 +60,10 @@ interface UiState {
   // on every request so clicking the SAME item twice in a row still
   // re-triggers the effect (a plain itemId wouldn't change).
   focusRequest: { itemId: string; token: number } | null
+  // Same idea as focusRequest, but for jumping to a specific Timeline within
+  // TimelineBoardView — all timelines share one pseudo-tab (TIMELINE_TAB_ID),
+  // so opening that tab alone doesn't say which timeline to scroll to.
+  timelineFocusRequest: { timelineId: string; token: number } | null
 
   toggleSidebar: () => void
   openTab: (boardId: string) => void
@@ -87,6 +91,7 @@ interface UiState {
   startEditing: (id: string) => void
   stopEditing: () => void
   requestFocusItem: (itemId: string) => void
+  requestFocusTimeline: (timelineId: string) => void
 }
 
 export const useUiStore = create<UiState>((set, get) => ({
@@ -102,6 +107,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   connectorSourceId: null,
   editingItemId: null,
   focusRequest: null,
+  timelineFocusRequest: null,
 
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
 
@@ -203,5 +209,10 @@ export const useUiStore = create<UiState>((set, get) => ({
   stopEditing: () => set({ editingItemId: null }),
 
   requestFocusItem: (itemId) =>
-    set((s) => ({ focusRequest: { itemId, token: (s.focusRequest?.token ?? 0) + 1 } }))
+    set((s) => ({ focusRequest: { itemId, token: (s.focusRequest?.token ?? 0) + 1 } })),
+
+  requestFocusTimeline: (timelineId) =>
+    set((s) => ({
+      timelineFocusRequest: { timelineId, token: (s.timelineFocusRequest?.token ?? 0) + 1 }
+    }))
 }))

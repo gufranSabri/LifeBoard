@@ -137,6 +137,20 @@
   color: var(--lb-text-secondary);
 }
 
+/* Timeline checkpoint marker — a diamond, deliberately distinct from the
+   round deadline .dot so the two kinds never read as the same thing. */
+.checkpointMarker {
+  width: 6px;
+  height: 6px;
+  background: #8957e5;
+  transform: rotate(45deg);
+}
+
+.popoverCheckpointIcon {
+  flex-shrink: 0;
+  color: #8957e5;
+}
+
 .popover {
   position: absolute;
   top: 100%;

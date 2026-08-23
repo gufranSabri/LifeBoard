@@ -7,6 +7,7 @@ import { TextItemOverlay } from './overlays/TextItemOverlay'
 import { PostItNode } from './items/PostItNode'
 import { PostItOverlay } from './overlays/PostItOverlay'
 import { BoardLinkNode } from './items/BoardLinkNode'
+import { TimelineLinkNode } from './items/TimelineLinkNode'
 import { TodoListNode } from './items/TodoListNode'
 import { TodoListOverlay } from './overlays/TodoListOverlay'
 import { LineShape } from './primitives/LineShape'
@@ -26,6 +27,7 @@ interface Props {
 export function CanvasView({ boardId, isActive = true }: Props): JSX.Element {
   const items = useBoardStore((s) => s.items)
   const boards = useBoardStore((s) => s.boards)
+  const timelines = useBoardStore((s) => s.timelines)
   const connectors = useBoardStore((s) => s.connectors)
   const createItem = useBoardStore((s) => s.createItem)
   const createConnector = useBoardStore((s) => s.createConnector)
@@ -211,6 +213,16 @@ export function CanvasView({ boardId, isActive = true }: Props): JSX.Element {
                   key={item.id}
                   item={item}
                   board={boards.find((s) => s.id === item.linkedBoardId)}
+                  onClick={onClick}
+                  onGroupDragEnd={onGroupDragEnd}
+                />
+              )
+            case 'timeline':
+              return (
+                <TimelineLinkNode
+                  key={item.id}
+                  item={item}
+                  timeline={timelines.find((t) => t.id === item.linkedTimelineId)}
                   onClick={onClick}
                   onGroupDragEnd={onGroupDragEnd}
                 />

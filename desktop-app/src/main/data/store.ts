@@ -251,7 +251,7 @@ class BoardStore {
 
   // A new timeline always starts with one "Start" checkpoint — the root of
   // its tree — dated today, unlinked, un-deletable, un-reparentable.
-  createTimeline(name: string): Timeline {
+  createTimeline(name: string, boardId: string): Timeline {
     const maxOrder = this.board.timelines.reduce((m, t) => Math.max(m, t.order), -1)
     const now = new Date().toISOString()
     const timelineId = nanoid(10)
@@ -266,6 +266,7 @@ class BoardStore {
     }
     const timeline: Timeline = {
       id: timelineId,
+      boardId,
       name,
       order: maxOrder + 1,
       createdAt: now,
@@ -273,7 +274,7 @@ class BoardStore {
     }
     this.board.timelines.push(timeline)
     this.scheduleBoardWrite()
-    this.emit({ scope: 'timeline', id: timeline.id, boardId: timeline.id })
+    this.emit({ scope: 'timeline', id: timeline.id, boardId: timeline.boardId })
     return timeline
   }
 
@@ -282,16 +283,21 @@ class BoardStore {
     if (!timeline) throw new Error(`Timeline not found: ${id}`)
     timeline.name = name
     this.scheduleBoardWrite()
-    this.emit({ scope: 'timeline', id, boardId: id })
+    this.emit({ scope: 'timeline', id, boardId: timeline.boardId })
   }
 
   deleteTimeline(id: string): void {
-    const before = this.board.timelines.length
+    const timeline = this.board.timelines.find((t) => t.id === id)
+    if (!timeline) return
     this.board.timelines = this.board.timelines.filter((t) => t.id !== id)
-    if (this.board.timelines.length !== before) {
-      this.scheduleBoardWrite()
-      this.emit({ scope: 'timeline', id, boardId: id })
-    }
+    // Any timeline-link pill elsewhere pointing at this now-deleted timeline
+    // would be a dangling link — remove those pills too, mirroring
+    // deleteBoard's cleanup of dangling board-link pills.
+    this.board.items = this.board.items.filter(
+      (i) => !(i.type === 'timeline' && i.linkedTimelineId === id)
+    )
+    this.scheduleBoardWrite()
+    this.emit({ scope: 'timeline', id, boardId: timeline.boardId })
   }
 
   createCheckpoint(input: {
@@ -487,6 +493,7 @@ class BoardStore {
       text: { w: 260, h: 100 },
       postit: { w: 180, h: 180 },
       board: { w: 140, h: 34 },
+      timeline: { w: 140, h: 34 },
       todo: { w: 280, h: 120 }
     }
     const dims = defaultsByType[input.type]
@@ -544,6 +551,18 @@ class BoardStore {
         }
         break
       }
+      case 'timeline': {
+        const name = (input.name as string) ?? 'New Timeline'
+        const linkedTimelineId =
+          (input.linkedTimelineId as string | undefined) ??
+          this.createTimeline(name, input.boardId).id
+        item = {
+          ...base,
+          type: 'timeline',
+          linkedTimelineId
+        }
+        break
+      }
       case 'todo':
         item = {
           ...base,
@@ -597,6 +616,14 @@ class BoardStore {
     // cleanup, so no separate item removal is needed in this branch.
     if (item.type === 'board') {
       this.deleteBoard(item.linkedBoardId)
+      return
+    }
+
+    // A timeline-link pill's lifecycle IS its Timeline's lifecycle — same
+    // reasoning as the board case above. deleteTimeline's dangling-link
+    // cleanup removes this pill itself, so no separate item removal here.
+    if (item.type === 'timeline') {
+      this.deleteTimeline(item.linkedTimelineId)
       return
     }
 
@@ -717,7 +744,7 @@ class BoardStore {
       case 'timelines:list':
         return this.listTimelines()
       case 'timelines:create':
-        return this.createTimeline(payload.name)
+        return this.createTimeline(payload.name, payload.boardId)
       case 'timelines:rename':
         this.renameTimeline(payload.id, payload.name)
         return undefined
