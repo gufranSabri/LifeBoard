@@ -14,7 +14,7 @@ interface AddCheckpointDialogProps {
 }
 
 // Inline form for adding a checkpoint after a given parent — name, date
-// (defaults today), and an optional read-only link to any to-do node across
+// (defaults today), and any number of read-only links to to-do nodes across
 // every board.
 export function AddCheckpointDialog({
   timelineId,
@@ -28,7 +28,7 @@ export function AddCheckpointDialog({
 
   const [name, setName] = useState('')
   const [date, setDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
-  const [linkedTodo, setLinkedTodo] = useState<TodoRef | null>(null)
+  const [linkedTodos, setLinkedTodos] = useState<TodoRef[]>([])
   const [submitting, setSubmitting] = useState(false)
 
   const todoRefs = useMemo(() => selectTodoRefs(items, boards), [items, boards])
@@ -44,7 +44,7 @@ export function AddCheckpointDialog({
         name: trimmed,
         date,
         parentId,
-        linkedTodo: linkedTodo ? { itemId: linkedTodo.itemId, nodeId: linkedTodo.nodeId } : null
+        linkedTodos: linkedTodos.map((ref) => ({ itemId: ref.itemId, nodeId: ref.nodeId }))
       })
       onClose()
     } finally {
@@ -84,8 +84,8 @@ export function AddCheckpointDialog({
         </label>
 
         <label className={styles.dialogLabel}>
-          Linked to-do (optional)
-          <TodoLinkPicker todoRefs={todoRefs} value={linkedTodo} onChange={setLinkedTodo} />
+          Linked to-dos (optional)
+          <TodoLinkPicker todoRefs={todoRefs} value={linkedTodos} onChange={setLinkedTodos} />
         </label>
 
         <div className={styles.dialogActions}>

@@ -17,7 +17,8 @@ import {
   type TodoNode,
   type ManifestoEntry,
   type Timeline,
-  type TimelineCheckpoint
+  type TimelineCheckpoint,
+  type TimelineTodoLink
 } from './schema'
 import { getBoardFilePath, getBoardBackupFilePath, getSettingsFilePath, getDataDir } from './paths'
 import { runMigrations, BOARD_MIGRATIONS, SETTINGS_MIGRATIONS } from './migrations/index'
@@ -261,7 +262,7 @@ class BoardStore {
       name: 'Start',
       date: todayKey(new Date()),
       parentId: null,
-      linkedTodo: null,
+      linkedTodos: [],
       createdAt: now
     }
     const timeline: Timeline = {
@@ -305,7 +306,7 @@ class BoardStore {
     name: string
     date: string
     parentId: string
-    linkedTodo?: { itemId: string; nodeId: string } | null
+    linkedTodos?: TimelineTodoLink[]
   }): TimelineCheckpoint {
     const timeline = this.board.timelines.find((t) => t.id === input.timelineId)
     if (!timeline) throw new Error(`Timeline not found: ${input.timelineId}`)
@@ -318,7 +319,7 @@ class BoardStore {
       name: input.name,
       date: input.date,
       parentId: input.parentId,
-      linkedTodo: input.linkedTodo ?? null,
+      linkedTodos: input.linkedTodos ?? [],
       createdAt: new Date().toISOString()
     }
     timeline.checkpoints.push(checkpoint)
@@ -332,16 +333,16 @@ class BoardStore {
     patch: {
       name?: string
       date?: string
-      linkedTodo?: { itemId: string; nodeId: string } | null
+      linkedTodos?: TimelineTodoLink[]
       parentId?: string
     }
   ): TimelineCheckpoint {
     for (const timeline of this.board.timelines) {
       const checkpoint = timeline.checkpoints.find((c) => c.id === id)
       if (!checkpoint) continue
-      // The Start checkpoint's date/link/parent are fixed invariants (today,
-      // no link, root of the tree) — only its containing timeline can be
-      // renamed, not Start itself in isolation, so patches to it are
+      // The Start checkpoint's date/links/parent are fixed invariants
+      // (today, no links, root of the tree) — only its containing timeline
+      // can be renamed, not Start itself in isolation, so patches to it are
       // silently limited to name.
       const isStart = checkpoint.parentId === null
 
@@ -368,7 +369,7 @@ class BoardStore {
       Object.assign(checkpoint, {
         name: patch.name ?? checkpoint.name,
         date: isStart ? checkpoint.date : (patch.date ?? checkpoint.date),
-        linkedTodo: isStart ? null : (patch.linkedTodo ?? checkpoint.linkedTodo),
+        linkedTodos: isStart ? [] : (patch.linkedTodos ?? checkpoint.linkedTodos),
         parentId: nextParentId
       })
       this.scheduleBoardWrite()

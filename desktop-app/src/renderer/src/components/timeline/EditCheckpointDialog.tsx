@@ -57,12 +57,10 @@ export function EditCheckpointDialog({
   const [submitting, setSubmitting] = useState(false)
 
   const todoRefs = useMemo(() => selectTodoRefs(items, boards), [items, boards])
-  const [linkedTodo, setLinkedTodo] = useState<TodoRef | null>(() =>
-    checkpoint.linkedTodo
-      ? (todoRefs.find(
-          (ref) => ref.itemId === checkpoint.linkedTodo!.itemId && ref.nodeId === checkpoint.linkedTodo!.nodeId
-        ) ?? null)
-      : null
+  const [linkedTodos, setLinkedTodos] = useState<TodoRef[]>(() =>
+    checkpoint.linkedTodos
+      .map((link) => todoRefs.find((ref) => ref.itemId === link.itemId && ref.nodeId === link.nodeId))
+      .filter((ref): ref is TodoRef => ref != null)
   )
 
   // A checkpoint can't become its own parent, and can't move under one of
@@ -84,7 +82,7 @@ export function EditCheckpointDialog({
       await updateCheckpoint(checkpoint.id, {
         name: trimmed,
         date,
-        linkedTodo: linkedTodo ? { itemId: linkedTodo.itemId, nodeId: linkedTodo.nodeId } : null,
+        linkedTodos: linkedTodos.map((ref) => ({ itemId: ref.itemId, nodeId: ref.nodeId })),
         parentId: parentId || undefined
       })
       onClose()
@@ -140,8 +138,8 @@ export function EditCheckpointDialog({
         </label>
 
         <label className={styles.dialogLabel}>
-          Linked to-do (optional)
-          <TodoLinkPicker todoRefs={todoRefs} value={linkedTodo} onChange={setLinkedTodo} />
+          Linked to-dos (optional)
+          <TodoLinkPicker todoRefs={todoRefs} value={linkedTodos} onChange={setLinkedTodos} />
         </label>
 
         <div className={styles.dialogActions}>

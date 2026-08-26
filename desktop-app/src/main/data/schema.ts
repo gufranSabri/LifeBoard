@@ -1,8 +1,10 @@
 import { z } from 'zod'
 
 // 2: "Home" → "HomeBoard" rename. 3: "Section" → "Board" rename, including
-// the persisted field names. See BOARD_MIGRATIONS.
-export const CURRENT_SCHEMA_VERSION = 3
+// the persisted field names. 4: a timeline checkpoint's single optional
+// `linkedTodo` became a `linkedTodos` array, so a checkpoint can reference
+// more than one to-do. See BOARD_MIGRATIONS.
+export const CURRENT_SCHEMA_VERSION = 4
 
 export const BoardSchema = z.object({
   id: z.string(),
@@ -191,24 +193,24 @@ export const ManifestoEntrySchema = z.object({
 })
 export type ManifestoEntry = z.infer<typeof ManifestoEntrySchema>
 
-// A single node on a timeline's tree: a named, dated marker with an optional
-// read-only reference to a to-do node elsewhere (never denormalized —
+export const TimelineTodoLinkSchema = z.object({ itemId: z.string(), nodeId: z.string() })
+export type TimelineTodoLink = z.infer<typeof TimelineTodoLinkSchema>
+
+// A single node on a timeline's tree: a named, dated marker with any number
+// of read-only references to to-do nodes elsewhere (never denormalized —
 // resolved for display by walking `items` fresh each time, see
-// timelineAggregator.ts). `parentId` is null only for the auto-created
-// "Start" checkpoint (today's date, no link); every other checkpoint names
-// exactly one existing checkpoint in the same timeline as its parent, so the
-// whole timeline forms a strict one-parent tree (branches allowed, no
-// merges).
+// timelineAggregator.ts / timelineSelectors.ts). `parentId` is null only for
+// the auto-created "Start" checkpoint (today's date, no links); every other
+// checkpoint names exactly one existing checkpoint in the same timeline as
+// its parent, so the whole timeline forms a strict one-parent tree
+// (branches allowed, no merges).
 export const TimelineCheckpointSchema = z.object({
   id: z.string(),
   timelineId: z.string(),
   name: z.string(),
   date: z.string(), // ISO 8601 date (YYYY-MM-DD, local calendar day)
   parentId: z.string().nullable(),
-  linkedTodo: z
-    .object({ itemId: z.string(), nodeId: z.string() })
-    .nullable()
-    .default(null),
+  linkedTodos: z.array(TimelineTodoLinkSchema).default([]),
   createdAt: z.string()
 })
 export type TimelineCheckpoint = z.infer<typeof TimelineCheckpointSchema>

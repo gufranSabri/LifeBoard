@@ -8,7 +8,7 @@ import styles from './TimelineRow.module.css'
 
 interface CheckpointNodeProps {
   checkpoint: TimelineCheckpoint
-  linkedTodo: TodoRef | null
+  linkedTodos: TodoRef[]
   hasChildren: boolean
   onAddChild: () => void
   onEdit: () => void
@@ -27,13 +27,13 @@ type CheckpointStatus = 'passed' | 'today' | 'future' | 'overdue'
 // Checkpoint dates are plain 'YYYY-MM-DD' strings (see TimelineCheckpointSchema),
 // so this is a pure string comparison — no timezone parsing involved.
 //
-// A passed checkpoint is normally gray, EXCEPT when it has a linked to-do
-// that's still not done — that overrides gray with 'overdue' (red), since
-// the date came and went without the linked work being finished. A passed
-// checkpoint with no link, or whose link is done, stays plain gray.
-function statusFor(date: string, linkedTodo: TodoRef | null): CheckpointStatus {
+// A passed checkpoint is normally gray, EXCEPT when ANY of its linked to-dos
+// is still not done — that overrides gray with 'overdue' (red), since the
+// date came and went without all the linked work being finished. A passed
+// checkpoint with no links, or whose links are all done, stays plain gray.
+function statusFor(date: string, linkedTodos: TodoRef[]): CheckpointStatus {
   const today = todayKey()
-  if (date < today) return linkedTodo && !linkedTodo.done ? 'overdue' : 'passed'
+  if (date < today) return linkedTodos.some((t) => !t.done) ? 'overdue' : 'passed'
   if (date === today) return 'today'
   return 'future'
 }
@@ -45,13 +45,14 @@ const STATUS_CLASS: Record<CheckpointStatus, string> = {
   overdue: 'nodeStatusOverdue'
 }
 
-// One pill on the tree: name, date, and (if linked) the resolved to-do's
-// name + done state, read-only — clicking the link jumps to that board and
-// focuses the item, same mechanism CalendarView uses for its deadlines.
-// Start (parentId === null) is fixed by the store — always today, never
-// linked, never deletable — so it gets neither edit nor delete affordances.
-// Delete is further limited to leaf checkpoints, matching deleteCheckpoint's
-// guard: deleting a branch point would orphan its subtree.
+// One pill on the tree: name, date, and (if linked) every attached to-do's
+// name + done state, read-only, each as its own row — clicking one jumps to
+// that board and focuses the item, same mechanism CalendarView uses for its
+// deadlines. Start (parentId === null) is fixed by the store — always
+// today, never linked, never deletable — so it gets neither edit nor delete
+// affordances. Delete is further limited to leaf checkpoints, matching
+// deleteCheckpoint's guard: deleting a branch point would orphan its
+// subtree.
 //
 // Colored by date relative to today — gray (passed), yellow (today), green
 // (future), or red (passed with an unfinished linked to-do) — via a left
@@ -59,7 +60,7 @@ const STATUS_CLASS: Record<CheckpointStatus, string> = {
 // background.
 export function CheckpointNode({
   checkpoint,
-  linkedTodo,
+  linkedTodos,
   hasChildren,
   onAddChild,
   onEdit
@@ -68,45 +69,51 @@ export function CheckpointNode({
   const requestFocusItem = useUiStore((s) => s.requestFocusItem)
   const deleteCheckpoint = useBoardStore((s) => s.deleteCheckpoint)
   const isStart = checkpoint.parentId === null
-  const status = statusFor(checkpoint.date, linkedTodo)
+  const status = statusFor(checkpoint.date, linkedTodos)
 
-  function jumpToLinkedTodo(): void {
-    if (!linkedTodo) return
-    openTab(linkedTodo.boardId)
-    requestFocusItem(linkedTodo.itemId)
+  function jumpToLinkedTodo(ref: TodoRef): void {
+    openTab(ref.boardId)
+    requestFocusItem(ref.itemId)
   }
 
   return (
     <div className={`${styles.node} ${styles[STATUS_CLASS[status]]}`}>
-      <div className={styles.nodeName}>{checkpoint.name}</div>
-      <div className={styles.nodeDate}>{format(parseISO(checkpoint.date), 'MMM d, yyyy')}</div>
-      {linkedTodo && (
-        <button
-          className={`${styles.nodeLink} ${linkedTodo.done ? styles.nodeLinkDone : ''}`}
-          onClick={jumpToLinkedTodo}
-          title={`${linkedTodo.boardName} · ${linkedTodo.itemName}`}
-        >
-          <Link2 size={10} />
-          <span>{linkedTodo.nodeText || '(untitled)'}</span>
+      <div className={styles.nodeMain}>
+        <div className={styles.nodeName}>{checkpoint.name}</div>
+        <div className={styles.nodeDate}>{format(parseISO(checkpoint.date), 'MMM d, yyyy')}</div>
+        {!isStart && (
+          <button className={styles.nodeIconButton} onClick={onEdit} title="Edit checkpoint">
+            <Pencil size={11} />
+          </button>
+        )}
+        {!isStart && !hasChildren && (
+          <button
+            className={styles.nodeIconButton}
+            onClick={() => void deleteCheckpoint(checkpoint.id)}
+            title="Delete checkpoint"
+          >
+            <Trash2 size={11} />
+          </button>
+        )}
+        <button className={styles.addChildButton} onClick={onAddChild} title="Add checkpoint after this">
+          <Plus size={11} />
         </button>
+      </div>
+      {linkedTodos.length > 0 && (
+        <div className={styles.nodeLinks}>
+          {linkedTodos.map((ref) => (
+            <button
+              key={`${ref.itemId}::${ref.nodeId}`}
+              className={`${styles.nodeLink} ${ref.done ? styles.nodeLinkDone : ''}`}
+              onClick={() => jumpToLinkedTodo(ref)}
+              title={`${ref.boardName} · ${ref.itemName}`}
+            >
+              <Link2 size={10} />
+              <span>{ref.nodeText || '(untitled)'}</span>
+            </button>
+          ))}
+        </div>
       )}
-      {!isStart && (
-        <button className={styles.nodeIconButton} onClick={onEdit} title="Edit checkpoint">
-          <Pencil size={11} />
-        </button>
-      )}
-      {!isStart && !hasChildren && (
-        <button
-          className={styles.nodeIconButton}
-          onClick={() => void deleteCheckpoint(checkpoint.id)}
-          title="Delete checkpoint"
-        >
-          <Trash2 size={11} />
-        </button>
-      )}
-      <button className={styles.addChildButton} onClick={onAddChild} title="Add checkpoint after this">
-        <Plus size={11} />
-      </button>
     </div>
   )
 }

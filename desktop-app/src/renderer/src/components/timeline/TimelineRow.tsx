@@ -43,8 +43,12 @@ function buildTree(checkpoints: TimelineCheckpoint[]): TreeNode | null {
 // at a fixed x regardless of how wide depth N's pills actually rendered.
 const FALLBACK_COLUMN_WIDTH = 200
 const COLUMN_GAP = 56
-const ROW_HEIGHT = 64
-const NODE_HEIGHT = 34
+// Generous enough to fit a pill with a couple of linked-todo rows without
+// overlapping its neighbor — a checkpoint can now carry multiple links (see
+// CheckpointNode's .nodeLinks), so a fixed single-line pill height is no
+// longer a safe assumption.
+const ROW_HEIGHT = 96
+const FALLBACK_NODE_HEIGHT = 34
 
 interface LaidOutNode {
   checkpoint: TimelineCheckpoint
@@ -172,6 +176,7 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
   // enough to be visible as a jump.
   const nodeElRefs = useRef<Map<string, HTMLDivElement>>(new Map())
   const [nodeWidths, setNodeWidths] = useState<Map<string, number>>(new Map())
+  const [nodeHeights, setNodeHeights] = useState<Map<string, number>>(new Map())
 
   const fallbackColumnX = useMemo(() => (depth: number) => depth * (FALLBACK_COLUMN_WIDTH + COLUMN_GAP), [])
 
@@ -213,12 +218,18 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      const next = new Map<string, number>()
+      const nextWidths = new Map<string, number>()
+      const nextHeights = new Map<string, number>()
       for (const node of provisionalNodes) {
         const el = nodeElRefs.current.get(node.checkpoint.id)
-        if (el) next.set(node.checkpoint.id, el.getBoundingClientRect().width)
+        if (el) {
+          const rect = el.getBoundingClientRect()
+          nextWidths.set(node.checkpoint.id, rect.width)
+          nextHeights.set(node.checkpoint.id, rect.height)
+        }
       }
-      setNodeWidths(next)
+      setNodeWidths(nextWidths)
+      setNodeHeights(nextHeights)
     })
     return () => cancelAnimationFrame(raf)
   }, [provisionalNodes])
@@ -301,31 +312,31 @@ export function TimelineRow({ timeline }: TimelineRowProps): JSX.Element {
               )
             })}
           </svg>
-          {nodes.map((node) => (
-            <div
-              key={node.checkpoint.id}
-              ref={(el) => {
-                if (el) nodeElRefs.current.set(node.checkpoint.id, el)
-                else nodeElRefs.current.delete(node.checkpoint.id)
-              }}
-              className={styles.nodeSlot}
-              style={{ left: node.x, top: node.y - NODE_HEIGHT / 2 }}
-            >
-              <CheckpointNode
-                checkpoint={node.checkpoint}
-                linkedTodo={
-                  node.checkpoint.linkedTodo
-                    ? (todoRefByKey.get(
-                        `${node.checkpoint.linkedTodo.itemId}::${node.checkpoint.linkedTodo.nodeId}`
-                      ) ?? null)
-                    : null
-                }
-                hasChildren={node.children.length > 0}
-                onAddChild={() => setAddingAfter(node.checkpoint)}
-                onEdit={() => setEditingCheckpoint(node.checkpoint)}
-              />
-            </div>
-          ))}
+          {nodes.map((node) => {
+            const height = nodeHeights.get(node.checkpoint.id) ?? FALLBACK_NODE_HEIGHT
+            const linkedTodos = node.checkpoint.linkedTodos
+              .map((link) => todoRefByKey.get(`${link.itemId}::${link.nodeId}`))
+              .filter((ref): ref is NonNullable<typeof ref> => ref != null)
+            return (
+              <div
+                key={node.checkpoint.id}
+                ref={(el) => {
+                  if (el) nodeElRefs.current.set(node.checkpoint.id, el)
+                  else nodeElRefs.current.delete(node.checkpoint.id)
+                }}
+                className={styles.nodeSlot}
+                style={{ left: node.x, top: node.y - height / 2 }}
+              >
+                <CheckpointNode
+                  checkpoint={node.checkpoint}
+                  linkedTodos={linkedTodos}
+                  hasChildren={node.children.length > 0}
+                  onAddChild={() => setAddingAfter(node.checkpoint)}
+                  onEdit={() => setEditingCheckpoint(node.checkpoint)}
+                />
+              </div>
+            )
+          })}
         </div>
       </div>
 

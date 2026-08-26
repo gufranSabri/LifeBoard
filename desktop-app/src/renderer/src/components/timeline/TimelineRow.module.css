@@ -96,14 +96,27 @@
 
 .node {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   padding: 8px 10px 8px 8px;
   background: var(--lb-bg-elevated);
   border: 1px solid var(--lb-border-subtle);
   border-left: 3px solid var(--lb-border-subtle);
   border-radius: var(--lb-radius-sm);
   white-space: nowrap;
+}
+
+.nodeMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nodeLinks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 /* Date status, relative to today — gray/yellow/green via a left accent bar
@@ -285,18 +298,27 @@
   outline: none;
 }
 
-.linkPickerSelected {
+/* Attached to-dos, listed directly under the search bar — this is what
+   makes it visible that attaching actually worked, and lets several to-dos
+   be attached to the same checkpoint (each with its own remove button). */
+.linkPickerAttached {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.linkPickerAttachedRow {
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 30px;
-  padding: 0 4px 0 10px;
+  gap: 6px;
+  padding: 5px 8px;
   background: var(--lb-bg-input);
-  border: 1px solid var(--lb-border-strong);
+  border: 1px solid var(--lb-border-subtle);
   border-radius: var(--lb-radius-sm);
 }
 
-.linkPickerSelectedText {
+.linkPickerAttachedText {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -304,6 +326,11 @@
   white-space: nowrap;
   color: var(--lb-text-primary);
   font-size: 12px;
+}
+
+.linkPickerAttachedMeta {
+  color: var(--lb-text-disabled);
+  font-size: 10.5px;
 }
 
 .linkPickerResults {

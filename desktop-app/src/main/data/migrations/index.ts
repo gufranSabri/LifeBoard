@@ -50,16 +50,42 @@ const renameSectionToBoard: Migration = (doc) => {
   return next
 }
 
+// 004: a timeline checkpoint's single optional `linkedTodo` object became a
+// `linkedTodos` array, so a checkpoint can reference more than one to-do.
+// `null`/absent → `[]`; a present link → a one-element array preserving it.
+const linkedTodoToArray: Migration = (doc) => {
+  if (!Array.isArray(doc?.timelines)) return doc
+  return {
+    ...doc,
+    timelines: doc.timelines.map((t: any) => {
+      if (!Array.isArray(t?.checkpoints)) return t
+      return {
+        ...t,
+        checkpoints: t.checkpoints.map((c: any) => {
+          if (!c || typeof c !== 'object' || !('linkedTodo' in c)) return c
+          const { linkedTodo, ...rest } = c
+          return { ...rest, linkedTodos: linkedTodo ? [linkedTodo] : [] }
+        })
+      }
+    })
+  }
+}
+
 // Index N migrates a v(N) document to v(N+1), so index 0 is unused here:
 // there has never been a v0 board on disk (the first schema shipped as v1).
 const noop: Migration = (doc) => doc
 
-export const BOARD_MIGRATIONS: Migration[] = [noop, renameHomeToHomeBoard, renameSectionToBoard]
+export const BOARD_MIGRATIONS: Migration[] = [
+  noop,
+  renameHomeToHomeBoard,
+  renameSectionToBoard,
+  linkedTodoToArray
+]
 
 // Settings share CURRENT_SCHEMA_VERSION with the board, so its version bumps
 // apply here too — but nothing about settings changed structurally in either
 // (`userName` is a new field with a zod default, which needs no migration).
-export const SETTINGS_MIGRATIONS: Migration[] = [noop, noop, noop]
+export const SETTINGS_MIGRATIONS: Migration[] = [noop, noop, noop, noop]
 
 export function runMigrations(doc: any, migrations: Migration[], targetVersion: number): any {
   let current = doc

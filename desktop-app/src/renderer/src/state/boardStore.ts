@@ -102,6 +102,11 @@ export interface ManifestoEntry {
   order: number
 }
 
+export interface TimelineTodoLink {
+  itemId: string
+  nodeId: string
+}
+
 // A single node on a timeline's tree. `parentId` is null only for the
 // auto-created "Start" checkpoint (root of the tree); every other checkpoint
 // names exactly one existing checkpoint in the same timeline as its parent.
@@ -111,7 +116,7 @@ export interface TimelineCheckpoint {
   name: string
   date: string
   parentId: string | null
-  linkedTodo: { itemId: string; nodeId: string } | null
+  linkedTodos: TimelineTodoLink[]
   createdAt: string
 }
 
@@ -203,14 +208,14 @@ interface BoardState {
     name: string
     date: string
     parentId: string
-    linkedTodo?: { itemId: string; nodeId: string } | null
+    linkedTodos?: TimelineTodoLink[]
   }) => Promise<TimelineCheckpoint>
   updateCheckpoint: (
     id: string,
     patch: {
       name?: string
       date?: string
-      linkedTodo?: { itemId: string; nodeId: string } | null
+      linkedTodos?: TimelineTodoLink[]
       parentId?: string
     }
   ) => Promise<void>
